@@ -7,10 +7,19 @@ const vm = require('node:vm');
 const htmlPath = path.join(__dirname, '..', 'index.html');
 const html = fs.readFileSync(htmlPath, 'utf8');
 
+function textNode(value) {
+  let text = String(value);
+  return Object.defineProperty({}, 'textContent', {
+    enumerable: true,
+    get() { return text; },
+    set(nextValue) { text = String(nextValue); }
+  });
+}
+
 function runGameScript() {
-  const count = { textContent: '0' };
-  const speed = { textContent: '8' };
-  const status = { textContent: 'The workshop hums quietly.' };
+  const count = textNode('0');
+  const speed = textNode('8');
+  const status = textNode('The workshop hums quietly.');
   const workbench = {
     appended: [],
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
