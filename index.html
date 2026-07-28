@@ -17,7 +17,7 @@
     body {
       min-height: 100vh;
       margin: 0;
-      overflow: hidden;
+      overflow-x: hidden;
       color: var(--ink);
       font-family: Georgia, "Times New Roman", serif;
       background:
@@ -37,9 +37,14 @@
 
     main { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
     .machine {
+      --rim-color: #6d351c;
+      --bolt-color: #f3c56e;
+      --stage-glow: #f59c2c35;
       position: relative;
+      display: flex;
+      flex-direction: column;
       width: min(960px, 100%);
-      min-height: min(670px, calc(100vh - 48px));
+      min-height: min(700px, calc(100vh - 48px));
       overflow: hidden;
       border: 1px solid rgba(255, 215, 146, .25);
       border-radius: 26px;
@@ -50,6 +55,8 @@
       position: absolute; inset: 13px; border: 1px solid #f8d49b1c; border-radius: 18px;
       content: ""; pointer-events: none;
     }
+    .machine[data-stage="coupled"] { --rim-color: #9b5726; --bolt-color: #ffd17a; --stage-glow: #e9a34445; }
+    .machine[data-stage="masterwork"] { --rim-color: #c77a32; --bolt-color: #fff0b0; --stage-glow: #f4b64e55; }
     header { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 18px; padding: 35px 42px 0; }
     .eyebrow { margin: 0 0 5px; color: #e9b768; font: 700 11px/1.2 Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
     h1 { margin: 0; font-size: clamp(26px, 4vw, 44px); font-weight: 500; letter-spacing: .03em; text-shadow: 0 2px 0 #000; }
@@ -65,20 +72,25 @@
     .load-button:focus-visible { outline: 2px solid #ffe0a0; outline-offset: 3px; }
     .load-button:disabled { border-color: #765f4b66; color: #9f9082; background: #332722; cursor: not-allowed; }
     .load-note { max-width: 370px; }
+    .gear-cost { color: #e8c489; white-space: nowrap; }
+    .evolution { display: grid; gap: 1px; min-width: 180px; padding-left: 12px; border-left: 1px solid #f6d2932c; }
+    .evolution span { color: #e9b768; font: 700 10px/1.2 Arial, sans-serif; letter-spacing: .13em; text-transform: uppercase; }
+    .evolution strong { color: #fff0d2; font-size: 14px; font-weight: 500; }
+    .evolution small { color: var(--muted); font: 11px/1.35 Arial, sans-serif; }
 
-    .workbench { position: absolute; inset: 246px 0 0; }
-    .glow { position: absolute; width: 430px; height: 250px; left: 50%; top: 50%; transform: translate(-50%, -35%); filter: blur(22px); background: radial-gradient(ellipse, #f59c2c35, transparent 65%); }
+    .workbench { position: relative; z-index: 1; flex: 1 1 330px; min-height: 280px; margin: 5px 42px 0; }
+    .assembly { position: relative; width: min(760px, 100%); height: auto; aspect-ratio: 19 / 10; margin: 0 auto; }
+    .glow { position: absolute; width: 58%; height: 68%; left: 48%; top: 54%; transform: translate(-50%, -50%); filter: blur(22px); background: radial-gradient(ellipse, var(--stage-glow), transparent 65%); transition: background .35s ease; }
     .gear-button {
-      --size: 240px; --duration: var(--speed); --direction: normal; --tone: #ca7c27;
-      position: absolute; width: var(--size); height: var(--size); padding: 0; border: 0; background: none; cursor: pointer;
-      filter: drop-shadow(0 18px 10px #000a); transition: filter .15s ease, transform .15s ease; -webkit-tap-highlight-color: transparent;
+      --size: 30%; --duration: var(--speed); --direction: normal; --tone: #ca7c27;
+      position: absolute; left: var(--x); top: var(--y); width: var(--size); height: auto; aspect-ratio: 1; padding: 0; border: 0; background: none; cursor: pointer;
+      filter: drop-shadow(0 18px 10px #000a); transform: translate(-50%, -50%); transition: filter .15s ease, transform .15s ease; -webkit-tap-highlight-color: transparent;
     }
     .gear-button:hover { filter: drop-shadow(0 20px 15px #000d) brightness(1.13); }
     .gear-button:focus-visible { outline: 2px solid #ffe0a0; outline-offset: 7px; border-radius: 50%; }
-    .gear-button:active { transform: scale(.93); }
-    .gear-button.one { left: 13%; top: 14%; --size: 290px; --tone: #d69036; }
-    .gear-button.two { left: 42%; top: 29%; --size: 220px; --direction: reverse; --tone: #a85625; }
-    .gear-button.three { right: 7%; top: 4%; --size: 180px; --tone: #b87831; }
+    .gear-button:active { transform: translate(-50%, -50%) scale(.93); }
+    .machine[data-stage="coupled"] .gear-button { filter: drop-shadow(0 18px 10px #000a) saturate(1.06); }
+    .machine[data-stage="masterwork"] .gear-button { filter: drop-shadow(0 18px 12px #000a) saturate(1.1) brightness(1.035); }
     .gear {
       width: 100%; height: 100%;
       animation: turn var(--duration) linear infinite var(--direction);
@@ -86,25 +98,28 @@
     }
     .gear .teeth { fill: var(--tone); stroke: #6a351d; stroke-width: 2; }
     .gear .body { fill: url(#metal); stroke: #f4c26a; stroke-width: 3; }
-    .gear .rim { fill: none; stroke: #6d351c; stroke-width: 7; opacity: .9; }
+    .gear .rim { fill: none; stroke: var(--rim-color); stroke-width: 7; opacity: .9; }
     .gear .hub { fill: url(#hub); stroke: #70341c; stroke-width: 4; }
     .gear .hole { fill: #211515; stroke: #f3b357; stroke-width: 3; }
     .gear .shine { fill: none; stroke: #fff1bd; stroke-width: 5; stroke-linecap: round; opacity: .62; }
-    .gear .bolts { fill: #f3c56e; stroke: #6e381d; stroke-width: 2; }
+    .gear .bolts { fill: var(--bolt-color); stroke: #6e381d; stroke-width: 2; }
+    .machine[data-stage="coupled"] .gear .rim { stroke-width: 8; }
+    .machine[data-stage="masterwork"] .gear .rim { stroke-width: 9; }
+    .machine[data-stage="masterwork"] .gear .shine { opacity: .76; }
     @keyframes turn { to { transform: rotate(360deg); } }
     .pop {
       position: absolute; z-index: 5; color: #fff2b3; font: bold 20px Arial, sans-serif; pointer-events: none;
       text-shadow: 0 2px 5px #000; animation: pop .7s ease-out forwards;
     }
     @keyframes pop { from { opacity: 0; transform: translate(-50%, 10px) scale(.6); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -48px) scale(1.15); } }
-    .footer { position: absolute; bottom: 25px; left: 42px; right: 42px; z-index: 2; display: flex; justify-content: space-between; color: #a99583; font: 12px Arial, sans-serif; letter-spacing: .04em; }
+    .footer { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 12px; margin: 0 42px 25px; color: #a99583; font: 12px Arial, sans-serif; letter-spacing: .04em; }
     .status { color: #e7b96d; }
     @media (max-width: 620px) {
-      main { padding: 0; } .machine { min-height: 100vh; border-radius: 0; } header { padding: 28px 25px 0; } .hint { display: none; }
+      main { display: block; padding: 0; } .machine { min-height: 100vh; border-radius: 0; } header { padding: 28px 25px 0; } .hint { display: none; }
       .stats { padding: 20px 25px 12px; } .stat { min-width: 96px; flex: 1 1 96px; padding: 10px; } .stat strong { font-size: 20px; }
-      .controls { gap: 7px 10px; padding: 0 25px; } .load-note { flex-basis: 100%; }
-      .workbench { inset: 292px 0 0; } .gear-button.one { left: -12%; top: 13%; --size: 260px; } .gear-button.two { left: 37%; top: 33%; --size: 200px; } .gear-button.three { right: -13%; top: 3%; --size: 160px; }
-      .footer { left: 25px; right: 25px; bottom: 21px; }
+      .controls { gap: 7px 10px; padding: 0 25px; } .load-note { flex-basis: 100%; } .evolution { flex-basis: 100%; padding-left: 0; border-left: 0; }
+      .workbench { min-height: 230px; margin: 4px 16px 0; } .assembly { width: 100%; }
+      .footer { margin: 0 25px 21px; flex-wrap: wrap; }
     }
     @media (prefers-reduced-motion: reduce) { .gear { animation-duration: 20s !important; } }
   </style>
@@ -118,28 +133,29 @@
         <div class="stat"><span>Per click</span><strong id="click-income">1</strong></div>
         <div class="stat"><span>Per second</span><strong id="passive-income">0</strong></div>
         <div class="stat"><span>Load</span><strong id="load-count">0 / 3</strong></div>
-        <div class="stat"><span>Gears crafted</span><strong id="gear-count">0</strong></div>
+        <div class="stat"><span>Gears installed</span><strong id="gear-count">1</strong></div>
         <div class="stat"><span>Rotation speed</span><strong><span id="speed-count" style="display:inline;color:inherit;font:inherit;letter-spacing:0;text-transform:none">8</span> RPM</strong></div>
       </div>
       <div class="controls" aria-label="Workshop load controls">
+        <button class="load-button" id="add-gear" type="button">Add gear</button>
+        <span class="gear-cost" id="gear-cost">Next gear: 12 brass</span>
+        <span id="gear-added">Added gears: 0</span>
         <button class="load-button" id="add-load" type="button">Add load</button>
         <button class="load-button" id="remove-load" type="button">Reduce load</button>
         <span id="load-cost">Next load: 10 brass</span>
         <span class="load-note">Load improves income, but slows the gears by 2 RPM each stage.</span>
+        <div class="evolution" aria-live="polite"><span>Workshop evolution</span><strong id="evolution-stage">Foundry spark</strong><small id="evolution-description">A single brass gear starts the line.</small></div>
       </div>
       <div class="workbench" id="workbench">
-        <div class="glow"></div>
-        <button class="gear-button one" type="button" aria-label="Craft a gear">
-          <svg class="gear" viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="metal"><stop stop-color="#ffe4a1"/><stop offset=".46" stop-color="#d8872d"/><stop offset="1" stop-color="#74351d"/></radialGradient><radialGradient id="hub"><stop stop-color="#ffe9ad"/><stop offset="1" stop-color="#aa5922"/></radialGradient></defs><path class="teeth" d="M84 5h32l5 19 17 7 16-12 23 23-12 16 7 17 19 5v32l-19 5-7 17 12 16-23 23-16-12-17 7-5 19H84l-5-19-17-7-16 12-23-23 12-16-7-17-19-5V80l19-5 7-17-12-16 23-23 16 12 17-7z"/><circle class="body" cx="100" cy="100" r="68"/><circle class="rim" cx="100" cy="100" r="55"/><circle class="hub" cx="100" cy="100" r="31"/><circle class="hole" cx="100" cy="100" r="12"/><path class="shine" d="M54 84a49 49 0 0 1 39-31"/><g class="bolts"><circle cx="100" cy="54" r="5"/><circle cx="146" cy="100" r="5"/><circle cx="100" cy="146" r="5"/><circle cx="54" cy="100" r="5"/></g></svg>
-        </button>
-        <button class="gear-button two" type="button" aria-label="Craft a gear"><svg class="gear" viewBox="0 0 200 200" aria-hidden="true"><use href="#gear-shape"/></svg></button>
-        <button class="gear-button three" type="button" aria-label="Craft a gear"><svg class="gear" viewBox="0 0 200 200" aria-hidden="true"><use href="#gear-shape"/></svg></button>
+        <div class="assembly" id="gear-assembly" role="group" aria-label="Interlocking gear assembly">
+          <div class="glow"></div>
+        </div>
       </div>
       <div class="footer"><span class="status" id="status" role="status" aria-live="polite">The workshop hums quietly.</span><span>Every click adds momentum</span></div>
     </section>
   </main>
   <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
-    <defs><g id="gear-shape"><path class="teeth" d="M84 5h32l5 19 17 7 16-12 23 23-12 16 7 17 19 5v32l-19 5-7 17 12 16-23 23-16-12-17 7-5 19H84l-5-19-17-7-16 12-23-23 12-16-7-17-19-5V80l19-5 7-17-12-16 23-23 16 12 17-7z"/><circle class="body" cx="100" cy="100" r="68"/><circle class="rim" cx="100" cy="100" r="55"/><circle class="hub" cx="100" cy="100" r="31"/><circle class="hole" cx="100" cy="100" r="12"/><path class="shine" d="M54 84a49 49 0 0 1 39-31"/><g class="bolts"><circle cx="100" cy="54" r="5"/><circle cx="146" cy="100" r="5"/><circle cx="100" cy="146" r="5"/><circle cx="54" cy="100" r="5"/></g></g></defs>
+    <defs><radialGradient id="metal"><stop stop-color="#ffe4a1"/><stop offset=".46" stop-color="#d8872d"/><stop offset="1" stop-color="#74351d"/></radialGradient><radialGradient id="hub"><stop stop-color="#ffe9ad"/><stop offset="1" stop-color="#aa5922"/></radialGradient><g id="gear-shape"><path class="teeth" d="M84 5h32l5 19 17 7 16-12 23 23-12 16 7 17 19 5v32l-19 5-7 17 12 16-23 23-16-12-17 7-5 19H84l-5-19-17-7-16 12-23-23 12-16-7-17-19-5V80l19-5 7-17-12-16 23-23 16 12 17-7z"/><circle class="body" cx="100" cy="100" r="68"/><circle class="rim" cx="100" cy="100" r="55"/><circle class="hub" cx="100" cy="100" r="31"/><circle class="hole" cx="100" cy="100" r="12"/><path class="shine" d="M54 84a49 49 0 0 1 39-31"/><g class="bolts"><circle cx="100" cy="54" r="5"/><circle cx="146" cy="100" r="5"/><circle cx="100" cy="146" r="5"/><circle cx="54" cy="100" r="5"/></g></g></defs>
   </svg>
   <script>
     const elements = {
@@ -150,34 +166,114 @@
       count: document.querySelector('#gear-count'),
       speed: document.querySelector('#speed-count'),
       status: document.querySelector('#status'),
+      machine: document.querySelector('.machine'),
       workbench: document.querySelector('#workbench'),
+      assembly: document.querySelector('#gear-assembly'),
+      addGear: document.querySelector('#add-gear'),
+      gearCost: document.querySelector('#gear-cost'),
+      gearAdded: document.querySelector('#gear-added'),
       addLoad: document.querySelector('#add-load'),
       removeLoad: document.querySelector('#remove-load'),
-      loadCost: document.querySelector('#load-cost')
+      loadCost: document.querySelector('#load-cost'),
+      evolutionStage: document.querySelector('#evolution-stage'),
+      evolutionDescription: document.querySelector('#evolution-description')
     };
-    const gameState = { currency: 0, gears: 0, load: 0, fractionalIncome: 0 };
+    const gameState = { currency: 0, installedGears: 1, load: 0, fractionalIncome: 0 };
     const loadCosts = [10, 30, 70];
+    const gearCosts = [12, 36, 90, 180];
     const maxLoad = loadCosts.length;
+    const gearBlueprints = [
+      { diameter: 230, x: 19.74, y: 62.5, tone: '#d69036' },
+      { diameter: 165, x: 42.09, y: 62.5, tone: '#a85625' },
+      { diameter: 210, x: 63.31, y: 62.5, tone: '#b87831' },
+      { diameter: 140, x: 83.11, y: 62.5, tone: '#9f5227' },
+      { diameter: 115, x: 83.11, y: 35.09, tone: '#c18436' }
+    ];
+    const gearElements = [];
 
     const clickIncome = () => 1 + gameState.load * 2;
     const passiveIncome = () => gameState.load;
-    const rpm = () => Math.max(2, 8 + gameState.gears * 2 - gameState.load * 2);
+    const rpm = () => Math.max(2, 8 + (gameState.installedGears - 1) * 2 - gameState.load * 2);
+    const nextGearCost = () => gearCosts[gameState.installedGears - 1];
     const nextLoadCost = () => loadCosts[gameState.load];
     const formatBrass = value => Number.isInteger(value) ? String(value) : value.toFixed(1);
 
+    function getEvolutionStage(installedGears) {
+      if (installedGears >= 5) {
+        return {
+          key: 'masterwork',
+          name: 'Polished works',
+          description: 'A finished train carries warm rims, bright bolts, and a steady glow.',
+          tone: '#cf8b38'
+        };
+      }
+      if (installedGears >= 3) {
+        return {
+          key: 'coupled',
+          name: 'Coupled drive',
+          description: 'The linked gears gain stronger rims and a measured brass sheen.',
+          tone: '#c2762d'
+        };
+      }
+      return {
+        key: 'spark',
+        name: 'Foundry spark',
+        description: 'A single brass gear starts the line.',
+        tone: null
+      };
+    }
+
+    function createGear(index) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'gear-button';
+      button.dataset.gearIndex = String(index + 1);
+      button.innerHTML = '<svg class="gear" viewBox="0 0 200 200" aria-hidden="true"><use href="#gear-shape"></use></svg>';
+      elements.assembly.append(button);
+      gearElements.push(button);
+    }
+
+    function renderGearAssembly() {
+      while (gearElements.length < gameState.installedGears) createGear(gearElements.length);
+
+      const stage = getEvolutionStage(gameState.installedGears);
+      const baseDuration = 60 / rpm();
+      gearElements.forEach((button, index) => {
+        const blueprint = gearBlueprints[index];
+        const duration = Math.max(.4, baseDuration * (blueprint.diameter / gearBlueprints[0].diameter));
+        button.style.setProperty('--size', `${(blueprint.diameter / 760) * 100}%`);
+        button.style.setProperty('--x', `${blueprint.x}%`);
+        button.style.setProperty('--y', `${blueprint.y}%`);
+        button.style.setProperty('--duration', `${duration}s`);
+        button.style.setProperty('--direction', index % 2 ? 'reverse' : 'normal');
+        button.style.setProperty('--tone', stage.tone || blueprint.tone);
+        button.setAttribute('aria-label', `Gear ${index + 1}. Click to collect ${clickIncome()} brass.`);
+      });
+    }
+
     function render() {
-      const cost = nextLoadCost();
+      const loadCost = nextLoadCost();
+      const gearCost = nextGearCost();
+      const stage = getEvolutionStage(gameState.installedGears);
       elements.currency.textContent = formatBrass(gameState.currency);
       elements.clickIncome.textContent = `${clickIncome()} brass`;
       elements.passiveIncome.textContent = `${passiveIncome()} brass`;
       elements.load.textContent = `${gameState.load} / ${maxLoad}`;
-      elements.count.textContent = gameState.gears;
+      elements.count.textContent = gameState.installedGears;
       elements.speed.textContent = rpm();
-      elements.addLoad.disabled = gameState.load === maxLoad || gameState.currency < cost;
+      elements.gearAdded.textContent = `Added gears: ${gameState.installedGears - 1}`;
+      elements.addGear.disabled = gearCost === undefined || gameState.currency < gearCost;
+      elements.addGear.textContent = gearCost === undefined ? 'Assembly complete' : `Add gear · ${gearCost} brass`;
+      elements.gearCost.textContent = gearCost === undefined ? 'All five gear slots are engaged' : `Next gear: ${gearCost} brass`;
+      elements.addLoad.disabled = gameState.load === maxLoad || gameState.currency < loadCost;
       elements.removeLoad.disabled = gameState.load === 0;
-      elements.addLoad.textContent = cost ? `Add load · ${cost} brass` : 'Maximum load reached';
-      elements.loadCost.textContent = cost ? `Next load: ${cost} brass` : 'Load capacity reached';
+      elements.addLoad.textContent = loadCost ? `Add load · ${loadCost} brass` : 'Maximum load reached';
+      elements.loadCost.textContent = loadCost ? `Next load: ${loadCost} brass` : 'Load capacity reached';
+      elements.machine.dataset.stage = stage.key;
+      elements.evolutionStage.textContent = stage.name;
+      elements.evolutionDescription.textContent = stage.description;
       document.documentElement.style.setProperty('--speed', `${Math.max(1.1, 60 / rpm())}s`);
+      renderGearAssembly();
     }
 
     function showPop(event, amount) {
@@ -185,21 +281,39 @@
       pop.className = 'pop';
       pop.textContent = `+${amount} BRASS`;
       const box = elements.workbench.getBoundingClientRect();
-      pop.style.left = `${event.clientX - box.left}px`;
-      pop.style.top = `${event.clientY - box.top}px`;
+      const x = Number.isFinite(event.clientX) ? event.clientX - box.left : (box.width || 0) / 2;
+      const y = Number.isFinite(event.clientY) ? event.clientY - box.top : (box.height || 0) / 2;
+      pop.style.left = `${x}px`;
+      pop.style.top = `${y}px`;
       elements.workbench.append(pop);
       pop.addEventListener('animationend', () => pop.remove());
     }
 
-    document.querySelectorAll('.gear-button').forEach(button => {
-      button.addEventListener('click', event => {
-        const earned = clickIncome();
-        gameState.currency += earned;
-        gameState.gears += 1;
-        elements.status.textContent = `+${earned} brass. ${gameState.load ? 'The loaded gears earn more, but turn slower.' : 'More brass, more power.'}`;
-        showPop(event, earned);
-        render();
-      });
+    elements.workbench.addEventListener('click', event => {
+      const gear = event.target.closest('.gear-button');
+      if (!gear || !elements.assembly.contains(gear)) return;
+      const earned = clickIncome();
+      gameState.currency += earned;
+      elements.status.textContent = `+${earned} brass. ${gameState.load ? 'The loaded gears earn more, but turn slower.' : 'More brass, more power.'}`;
+      showPop(event, earned);
+      render();
+    });
+
+    elements.addGear.addEventListener('click', () => {
+      const cost = nextGearCost();
+      if (cost === undefined) {
+        elements.status.textContent = 'Every gear slot is engaged.';
+        return;
+      }
+      if (gameState.currency < cost) {
+        elements.status.textContent = `Need ${cost - gameState.currency} more brass for the next gear.`;
+        return;
+      }
+      gameState.currency -= cost;
+      gameState.installedGears += 1;
+      const stage = getEvolutionStage(gameState.installedGears);
+      elements.status.textContent = `Gear ${gameState.installedGears} engaged. ${stage.name} is now active.`;
+      render();
     });
 
     elements.addLoad.addEventListener('click', () => {
