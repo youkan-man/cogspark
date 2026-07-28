@@ -91,6 +91,31 @@
     .machine[data-momentum-tier="2"] .momentum-panel, .machine[data-momentum-tier="3"] .momentum-panel, .machine[data-momentum-tier="4"] .momentum-panel { border-color: #f4b64e99; box-shadow: inset 0 1px #ffe7a244, 0 0 22px #e6963433; }
     .machine[data-momentum-tier="5"] .momentum-panel { border-color: #ffe4a1; box-shadow: inset 0 1px #fff0bd77, 0 0 28px #f4b64e66; }
 
+    .progression { position: relative; z-index: 2; display: grid; grid-template-columns: 1.25fr .95fr; gap: 14px; margin: 15px 42px 0; }
+    .upgrade-panel, .orders-panel { padding: 14px; border: 1px solid #f6d29335; border-radius: 12px; background: linear-gradient(135deg, #211613d9, #100c0ce6); box-shadow: inset 0 1px #ffe7a11c, 0 7px 18px #0003; }
+    .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .panel-heading h2 { margin: 0; color: #fff0d2; font-size: 17px; font-weight: 500; }
+    .panel-heading span { color: #c9a978; font: 700 9px/1.2 Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+    .upgrade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .upgrade-card { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 10px; border: 1px solid #f6d29324; border-radius: 8px; background: #120d0db3; }
+    .upgrade-card h3 { margin: 0; color: #f6cf8a; font: 700 12px/1.25 Arial, sans-serif; }
+    .upgrade-card p, .upgrade-card small { margin: 0; color: var(--muted); font: 11px/1.35 Arial, sans-serif; }
+    .upgrade-card strong { color: #fff1d5; font: 700 11px/1.3 Arial, sans-serif; }
+    .upgrade-card[data-available="true"] { border-color: #eab65d88; box-shadow: inset 0 0 12px #db8a1c16; }
+    .upgrade-button { width: 100%; margin-top: 2px; padding: 7px 6px; font-size: 10px; }
+    .order-current { display: grid; gap: 4px; }
+    .order-current h3 { margin: 0; color: #fff1d5; font-size: 16px; font-weight: 500; }
+    .order-current p, .order-next { margin: 0; color: var(--muted); font: 11px/1.4 Arial, sans-serif; }
+    .order-progress { display: grid; gap: 5px; margin: 11px 0 9px; }
+    .order-progress progress { width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 999px; appearance: none; background: #170e0c; }
+    .order-progress progress::-webkit-progress-bar { background: #170e0c; }
+    .order-progress progress::-webkit-progress-value { background: linear-gradient(90deg, #b85a24, #f5cb78); }
+    .order-progress progress::-moz-progress-bar { background: linear-gradient(90deg, #b85a24, #f5cb78); }
+    .order-progress span, .order-reward { color: #d7b782; font: 700 10px/1.3 Arial, sans-serif; letter-spacing: .04em; }
+    .order-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .order-metrics { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 11px; padding-top: 9px; border-top: 1px solid #f6d2931f; color: #aa9786; font: 10px/1.3 Arial, sans-serif; }
+    .order-metrics strong { color: #f8d99b; font-size: 12px; }
+
     .workbench { position: relative; z-index: 1; flex: 1 1 330px; min-height: 280px; margin: 5px 42px 0; }
     .assembly { position: relative; width: min(760px, 100%); height: auto; aspect-ratio: 19 / 10; margin: 0 auto; }
     .glow { position: absolute; width: 58%; height: 68%; left: 48%; top: 54%; transform: translate(-50%, -50%); filter: blur(22px); background: radial-gradient(ellipse, var(--stage-glow), transparent 65%); transition: background .35s ease; }
@@ -132,6 +157,7 @@
       .stats { padding: 20px 25px 12px; } .stat { min-width: 96px; flex: 1 1 96px; padding: 10px; } .stat strong { font-size: 20px; }
       .controls { gap: 7px 10px; padding: 0 25px; } .load-note { flex-basis: 100%; } .evolution { flex-basis: 100%; padding-left: 0; border-left: 0; }
       .momentum-panel { grid-template-columns: 1fr 1fr; gap: 10px; margin: 13px 25px 0; } .momentum-track { grid-column: 1 / -1; grid-row: 2; } .momentum-expiry { padding-left: 0; border-left: 0; }
+      .progression { grid-template-columns: 1fr; margin: 13px 25px 0; } .upgrade-grid { grid-template-columns: 1fr; } .upgrade-card { grid-template-columns: 1fr auto; align-items: center; } .upgrade-card h3, .upgrade-card p { grid-column: 1 / -1; }
       .workbench { min-height: 230px; margin: 4px 16px 0; } .assembly { width: 100%; }
       .footer { margin: 0 25px 21px; flex-wrap: wrap; }
     }
@@ -164,6 +190,36 @@
         <div class="momentum-stat"><span class="momentum-label">Flywheel momentum</span><strong id="momentum-count">0 / 20</strong></div>
         <div class="momentum-track"><span class="momentum-label">Next multiplier</span><progress id="momentum-progress" value="0" max="5" aria-label="Momentum toward next multiplier" aria-describedby="momentum-progress-text"></progress><span id="momentum-progress-text">5 clicks to 2×</span></div>
         <div class="momentum-stat momentum-expiry"><span class="momentum-label">Current click</span><strong id="momentum-multiplier">1×</strong><span id="momentum-expiry">Build momentum to prime the flywheel.</span></div>
+      </section>
+      <section class="progression" aria-label="Workshop upgrades and work orders">
+        <section class="upgrade-panel" aria-labelledby="upgrades-title">
+          <div class="panel-heading"><h2 id="upgrades-title">Workshop upgrades</h2><span>Choose a specialty</span></div>
+          <div class="upgrade-grid">
+            <article class="upgrade-card" id="click-upgrade-card" data-available="false">
+              <h3>Click calibration</h3><p>More brass from every gear press.</p>
+              <strong id="click-upgrade-level">Level 0</strong><small id="click-upgrade-effect">Current: +0 brass per click</small>
+              <small id="click-upgrade-cost">Next: 20 brass</small><button class="load-button upgrade-button" id="buy-click-upgrade" type="button">Calibrate · 20 brass</button>
+            </article>
+            <article class="upgrade-card" id="passive-upgrade-card" data-available="false">
+              <h3>Steam governor</h3><p>Run an autonomous brass feed.</p>
+              <strong id="passive-upgrade-level">Level 0</strong><small id="passive-upgrade-effect">Current: +0 passive brass / sec</small>
+              <small id="passive-upgrade-cost">Next: 30 brass</small><button class="load-button upgrade-button" id="buy-passive-upgrade" type="button">Regulate · 30 brass</button>
+            </article>
+            <article class="upgrade-card" id="momentum-upgrade-card" data-available="false">
+              <h3>Flywheel buffer</h3><p>Keep click momentum from falling.</p>
+              <strong id="momentum-upgrade-level">Level 0</strong><small id="momentum-upgrade-effect">Current: 2.0s hold before decay</small>
+              <small id="momentum-upgrade-cost">Next: 25 brass</small><button class="load-button upgrade-button" id="buy-momentum-upgrade" type="button">Balance · 25 brass</button>
+            </article>
+          </div>
+        </section>
+        <section class="orders-panel" aria-labelledby="orders-title">
+          <div class="panel-heading"><h2 id="orders-title">Work order</h2><span id="work-order-number">Order 1 of 4</span></div>
+          <div class="order-current"><h3 id="work-order-title">Fill the brass bins</h3><p id="work-order-description">Craft 100 brass from clicks or the workshop line.</p></div>
+          <div class="order-progress"><progress id="work-order-progress" value="0" max="100" aria-label="Current work order progress" aria-describedby="work-order-progress-text"></progress><span id="work-order-progress-text">0 / 100 brass crafted</span></div>
+          <div class="order-footer"><span class="order-reward" id="work-order-reward">Reward: 30 brass</span><button class="load-button" id="claim-work-order" type="button" disabled>Continue when complete</button></div>
+          <p class="order-next" id="work-order-next">Next: Keep the flywheel moving.</p>
+          <div class="order-metrics" aria-label="Work order counters"><span>Total crafted <strong id="total-earned">0</strong></span><span>Gear clicks <strong id="click-count">0</strong></span></div>
+        </section>
       </section>
       <div class="workbench" id="workbench">
         <div class="assembly" id="gear-assembly" role="group" aria-label="Interlocking gear assembly">
@@ -207,16 +263,66 @@
       momentumMultiplier: queryOptional('#momentum-multiplier'),
       momentumProgress: queryOptional('#momentum-progress'),
       momentumProgressText: queryOptional('#momentum-progress-text'),
-      momentumExpiry: queryOptional('#momentum-expiry')
+      momentumExpiry: queryOptional('#momentum-expiry'),
+      clickUpgradeCard: queryOptional('#click-upgrade-card'),
+      clickUpgradeLevel: queryOptional('#click-upgrade-level'),
+      clickUpgradeEffect: queryOptional('#click-upgrade-effect'),
+      clickUpgradeCost: queryOptional('#click-upgrade-cost'),
+      buyClickUpgrade: queryOptional('#buy-click-upgrade'),
+      passiveUpgradeCard: queryOptional('#passive-upgrade-card'),
+      passiveUpgradeLevel: queryOptional('#passive-upgrade-level'),
+      passiveUpgradeEffect: queryOptional('#passive-upgrade-effect'),
+      passiveUpgradeCost: queryOptional('#passive-upgrade-cost'),
+      buyPassiveUpgrade: queryOptional('#buy-passive-upgrade'),
+      momentumUpgradeCard: queryOptional('#momentum-upgrade-card'),
+      momentumUpgradeLevel: queryOptional('#momentum-upgrade-level'),
+      momentumUpgradeEffect: queryOptional('#momentum-upgrade-effect'),
+      momentumUpgradeCost: queryOptional('#momentum-upgrade-cost'),
+      buyMomentumUpgrade: queryOptional('#buy-momentum-upgrade'),
+      workOrderNumber: queryOptional('#work-order-number'),
+      workOrderTitle: queryOptional('#work-order-title'),
+      workOrderDescription: queryOptional('#work-order-description'),
+      workOrderProgress: queryOptional('#work-order-progress'),
+      workOrderProgressText: queryOptional('#work-order-progress-text'),
+      workOrderReward: queryOptional('#work-order-reward'),
+      workOrderNext: queryOptional('#work-order-next'),
+      claimWorkOrder: queryOptional('#claim-work-order'),
+      totalEarned: queryOptional('#total-earned'),
+      clickCount: queryOptional('#click-count')
     };
-    const gameState = { currency: 0, installedGears: 1, load: 0, fractionalIncome: 0, momentum: 0, lastClickAt: null, decaySteps: 0 };
+    const gameState = {
+      currency: 0,
+      installedGears: 1,
+      load: 0,
+      fractionalIncome: 0,
+      momentum: 0,
+      lastClickAt: null,
+      decaySteps: 0,
+      totalEarned: 0,
+      clicks: 0,
+      workOrderIndex: 0,
+      completedOrders: {},
+      upgrades: { click: 0, passive: 0, momentum: 0 }
+    };
     const loadCosts = [10, 30, 70];
     const gearCosts = [12, 36, 90, 180];
     const maxLoad = loadCosts.length;
     const momentumPerMultiplier = 5;
     const maxMomentum = 20;
-    const momentumGraceMs = 2000;
+    const baseMomentumGraceMs = 2000;
     const momentumDecayMs = 1000;
+    const upgradeDefinitions = {
+      click: { label: 'Click calibration', action: 'Calibrate', baseCost: 20, costMultiplier: 2.5 },
+      passive: { label: 'Steam governor', action: 'Regulate', baseCost: 30, costMultiplier: 2.5 },
+      momentum: { label: 'Flywheel buffer', action: 'Balance', baseCost: 25, costMultiplier: 2.5 }
+    };
+    const maxUpgradeLevel = 3;
+    const workOrders = [
+      { key: 'brass-bins', title: 'Fill the brass bins', description: 'Craft 100 brass from clicks or the workshop line.', metric: 'totalEarned', target: 100, unit: 'brass crafted', reward: 30 },
+      { key: 'steady-rhythm', title: 'Set a steady rhythm', description: 'Turn the gears 75 times without leaving the workshop.', metric: 'clicks', target: 75, unit: 'gear clicks', reward: 45 },
+      { key: 'couple-the-drive', title: 'Couple the drive', description: 'Install a second gear in the assembly.', metric: 'installedGears', target: 2, unit: 'gears installed', reward: 65 },
+      { key: 'load-the-line', title: 'Load the line', description: 'Introduce one load stage to the workshop.', metric: 'load', target: 1, unit: 'load stages', reward: 80 }
+    ];
     const gearBlueprints = [
       { diameter: 230, x: 19.74, y: 62.5, tone: '#d69036' },
       { diameter: 165, x: 42.09, y: 62.5, tone: '#a85625' },
@@ -226,20 +332,45 @@
     ];
     const gearElements = [];
 
-    const baseClickIncome = () => 1 + gameState.load * 2;
+    const baseClickIncome = () => 1 + gameState.load * 2 + gameState.upgrades.click;
     const clickMultiplier = () => 1 + Math.floor(gameState.momentum / momentumPerMultiplier);
     const clickIncome = () => baseClickIncome() * clickMultiplier();
-    const passiveIncome = () => gameState.load;
+    const passiveIncome = () => gameState.load + gameState.upgrades.passive;
     const rpm = () => Math.max(2, 8 + (gameState.installedGears - 1) * 2 - gameState.load * 2);
     const nextGearCost = () => gearCosts[gameState.installedGears - 1];
     const nextLoadCost = () => loadCosts[gameState.load];
+    const momentumGraceMs = () => baseMomentumGraceMs + gameState.upgrades.momentum * 750;
+    const nextUpgradeCost = key => {
+      const definition = upgradeDefinitions[key];
+      const level = gameState.upgrades[key];
+      return level >= maxUpgradeLevel ? undefined : Math.round(definition.baseCost * definition.costMultiplier ** level);
+    };
     const formatBrass = value => Number.isInteger(value) ? String(value) : value.toFixed(1);
+
+    function collectBrass(amount) {
+      gameState.currency += amount;
+      gameState.totalEarned += amount;
+    }
+
+    function currentWorkOrder() {
+      return workOrders[gameState.workOrderIndex];
+    }
+
+    function workOrderValue(order) {
+      return order ? gameState[order.metric] : 0;
+    }
+
+    function workOrderProgress(order) {
+      if (!order) return { value: 0, complete: true };
+      const value = Math.min(order.target, workOrderValue(order));
+      return { value, complete: value >= order.target };
+    }
 
     function decayMomentum(now = Date.now()) {
       if (!gameState.momentum || gameState.lastClickAt === null) return false;
       const elapsedSinceClick = now - gameState.lastClickAt;
-      if (elapsedSinceClick < momentumGraceMs) return false;
-      const elapsedDecaySteps = Math.floor((elapsedSinceClick - momentumGraceMs) / momentumDecayMs) + 1;
+      if (elapsedSinceClick < momentumGraceMs()) return false;
+      const elapsedDecaySteps = Math.floor((elapsedSinceClick - momentumGraceMs()) / momentumDecayMs) + 1;
       if (elapsedDecaySteps <= gameState.decaySteps) return false;
 
       gameState.momentum = Math.max(0, gameState.momentum - (elapsedDecaySteps - gameState.decaySteps));
@@ -260,9 +391,9 @@
 
     function momentumExpiryText(now = Date.now()) {
       if (!gameState.momentum || gameState.lastClickAt === null) return 'Build momentum to prime the flywheel.';
-      const nextDecayAt = gameState.lastClickAt + momentumGraceMs + gameState.decaySteps * momentumDecayMs;
+      const nextDecayAt = gameState.lastClickAt + momentumGraceMs() + gameState.decaySteps * momentumDecayMs;
       const millisecondsRemaining = Math.max(0, nextDecayAt - now);
-      if (now < gameState.lastClickAt + momentumGraceMs) return `Momentum holds for ${(millisecondsRemaining / 1000).toFixed(1)}s.`;
+      if (now < gameState.lastClickAt + momentumGraceMs()) return `Momentum holds for ${(millisecondsRemaining / 1000).toFixed(1)}s.`;
       return `Decays in ${(millisecondsRemaining / 1000).toFixed(1)}s.`;
     }
 
@@ -338,6 +469,75 @@
       });
     }
 
+    function renderUpgrade(key, card, levelElement, effectElement, costElement, button) {
+      const level = gameState.upgrades[key];
+      const cost = nextUpgradeCost(key);
+      const affordable = cost !== undefined && gameState.currency >= cost;
+      const effect = key === 'click'
+        ? `Current: +${level} brass per click`
+        : key === 'passive'
+          ? `Current: +${level} passive brass / sec`
+          : `Current: ${(momentumGraceMs() / 1000).toFixed(2).replace(/0$/, '')}s hold before decay`;
+
+      if (card) card.dataset.available = String(affordable);
+      if (levelElement) levelElement.textContent = `Level ${level} / ${maxUpgradeLevel}`;
+      if (effectElement) effectElement.textContent = effect;
+      if (costElement) costElement.textContent = cost === undefined ? 'All levels installed' : `Next: ${cost} brass`;
+      if (button) {
+        button.disabled = !affordable;
+        button.textContent = cost === undefined ? 'Fully upgraded' : `${upgradeDefinitions[key].action} · ${cost} brass`;
+      }
+    }
+
+    function renderUpgrades() {
+      renderUpgrade('click', elements.clickUpgradeCard, elements.clickUpgradeLevel, elements.clickUpgradeEffect, elements.clickUpgradeCost, elements.buyClickUpgrade);
+      renderUpgrade('passive', elements.passiveUpgradeCard, elements.passiveUpgradeLevel, elements.passiveUpgradeEffect, elements.passiveUpgradeCost, elements.buyPassiveUpgrade);
+      renderUpgrade('momentum', elements.momentumUpgradeCard, elements.momentumUpgradeLevel, elements.momentumUpgradeEffect, elements.momentumUpgradeCost, elements.buyMomentumUpgrade);
+    }
+
+    function renderWorkOrder() {
+      const order = currentWorkOrder();
+      if (elements.totalEarned) elements.totalEarned.textContent = formatBrass(gameState.totalEarned);
+      if (elements.clickCount) elements.clickCount.textContent = gameState.clicks;
+
+      if (!order) {
+        if (elements.workOrderNumber) elements.workOrderNumber.textContent = 'All orders complete';
+        if (elements.workOrderTitle) elements.workOrderTitle.textContent = 'Workshop certified';
+        if (elements.workOrderDescription) elements.workOrderDescription.textContent = 'Every current work order has been completed.';
+        if (elements.workOrderProgress) {
+          elements.workOrderProgress.max = 1;
+          elements.workOrderProgress.value = 1;
+          if (typeof elements.workOrderProgress.setAttribute === 'function') elements.workOrderProgress.setAttribute('aria-valuetext', 'All work orders complete');
+        }
+        if (elements.workOrderProgressText) elements.workOrderProgressText.textContent = 'Complete';
+        if (elements.workOrderReward) elements.workOrderReward.textContent = 'Reward: collected';
+        if (elements.workOrderNext) elements.workOrderNext.textContent = 'Next: New commissions will arrive later.';
+        if (elements.claimWorkOrder) {
+          elements.claimWorkOrder.disabled = true;
+          elements.claimWorkOrder.textContent = 'All orders complete';
+        }
+        return;
+      }
+
+      const progress = workOrderProgress(order);
+      const next = workOrders[gameState.workOrderIndex + 1];
+      if (elements.workOrderNumber) elements.workOrderNumber.textContent = `Order ${gameState.workOrderIndex + 1} of ${workOrders.length}`;
+      if (elements.workOrderTitle) elements.workOrderTitle.textContent = order.title;
+      if (elements.workOrderDescription) elements.workOrderDescription.textContent = order.description;
+      if (elements.workOrderProgress) {
+        elements.workOrderProgress.max = order.target;
+        elements.workOrderProgress.value = progress.value;
+        if (typeof elements.workOrderProgress.setAttribute === 'function') elements.workOrderProgress.setAttribute('aria-valuetext', `${progress.value} of ${order.target} ${order.unit}`);
+      }
+      if (elements.workOrderProgressText) elements.workOrderProgressText.textContent = `${progress.value} / ${order.target} ${order.unit}`;
+      if (elements.workOrderReward) elements.workOrderReward.textContent = `Reward: ${order.reward} brass`;
+      if (elements.workOrderNext) elements.workOrderNext.textContent = next ? `Next: ${next.title} — ${next.description}` : 'Next: Finish this order to certify the workshop.';
+      if (elements.claimWorkOrder) {
+        elements.claimWorkOrder.disabled = !progress.complete;
+        elements.claimWorkOrder.textContent = progress.complete ? `Claim ${order.reward} brass & advance` : 'Continue when complete';
+      }
+    }
+
     function render(now = Date.now()) {
       const loadCost = nextLoadCost();
       const gearCost = nextGearCost();
@@ -363,6 +563,8 @@
       document.documentElement.style.setProperty('--speed', `${Math.max(1.1, 60 / rpm())}s`);
       renderMomentum(now);
       renderGearAssembly();
+      renderUpgrades();
+      renderWorkOrder();
     }
 
     function showPop(event, amount, multiplier) {
@@ -383,6 +585,47 @@
       }
     }
 
+    function buyUpgrade(key) {
+      const cost = nextUpgradeCost(key);
+      if (cost === undefined) {
+        elements.status.textContent = `${upgradeDefinitions[key].label} is already fully installed.`;
+        return;
+      }
+      if (gameState.currency < cost) {
+        elements.status.textContent = `Need ${formatBrass(cost - gameState.currency)} more brass for ${upgradeDefinitions[key].label}.`;
+        return;
+      }
+      gameState.currency -= cost;
+      gameState.upgrades[key] += 1;
+      const effect = key === 'click'
+        ? `Clicks gain ${gameState.upgrades.click} extra brass before momentum.`
+        : key === 'passive'
+          ? `The governor now supplies ${passiveIncome()} brass per second.`
+          : `Momentum now holds for ${(momentumGraceMs() / 1000).toFixed(2).replace(/0$/, '')} seconds.`;
+      elements.status.textContent = `${upgradeDefinitions[key].label} upgraded to level ${gameState.upgrades[key]}. ${effect}`;
+      render();
+    }
+
+    function claimWorkOrder() {
+      const order = currentWorkOrder();
+      if (!order) return;
+      const progress = workOrderProgress(order);
+      if (!progress.complete) {
+        elements.status.textContent = `${order.title} is still in progress: ${progress.value} / ${order.target} ${order.unit}.`;
+        return;
+      }
+      if (gameState.completedOrders[order.key]) return;
+
+      gameState.completedOrders[order.key] = true;
+      gameState.currency += order.reward;
+      gameState.workOrderIndex += 1;
+      const next = currentWorkOrder();
+      elements.status.textContent = next
+        ? `${order.title} complete. +${order.reward} brass awarded. Next order: ${next.title}.`
+        : `${order.title} complete. +${order.reward} brass awarded. The workshop is certified.`;
+      render();
+    }
+
     elements.workbench.addEventListener('click', event => {
       const gear = event.target.closest('.gear-button');
       if (!gear || !elements.assembly.contains(gear)) return;
@@ -390,7 +633,8 @@
       const previousMultiplier = clickMultiplier();
       buildMomentum(now);
       const earned = clickIncome();
-      gameState.currency += earned;
+      collectBrass(earned);
+      gameState.clicks += 1;
       const multiplier = clickMultiplier();
       const reachedMultiplier = multiplier > previousMultiplier;
       const feedback = multiplier === 5 && reachedMultiplier
@@ -445,11 +689,16 @@
       render();
     });
 
+    if (elements.buyClickUpgrade) elements.buyClickUpgrade.addEventListener('click', () => buyUpgrade('click'));
+    if (elements.buyPassiveUpgrade) elements.buyPassiveUpgrade.addEventListener('click', () => buyUpgrade('passive'));
+    if (elements.buyMomentumUpgrade) elements.buyMomentumUpgrade.addEventListener('click', () => buyUpgrade('momentum'));
+    if (elements.claimWorkOrder) elements.claimWorkOrder.addEventListener('click', claimWorkOrder);
+
     window.setInterval(() => {
       const now = Date.now();
       const momentumChanged = decayMomentum(now);
       const income = passiveIncome();
-      if (income) gameState.currency += income;
+      if (income) collectBrass(income);
       if (income || momentumChanged || gameState.momentum) render(now);
     }, 1000);
 
