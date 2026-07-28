@@ -11,7 +11,8 @@ function textNode(value) {
   let text = String(value);
   return {
     get textContent() { return text; },
-    set textContent(nextValue) { text = String(nextValue); }
+    set textContent(nextValue) { text = String(nextValue); },
+    dataset: {}
   };
 }
 
@@ -47,7 +48,7 @@ function elementStub(tagName) {
   };
 }
 
-function runGameScript() {
+function runGameScript(options = {}) {
   const nodes = {
     '#currency-count': textNode('0'),
     '#click-income': textNode('1'),
@@ -71,7 +72,13 @@ function runGameScript() {
     '#remove-load': elementStub('button'),
     '#load-cost': textNode('Next load: 10 brass'),
     '#evolution-stage': textNode('Foundry spark'),
-    '#evolution-description': textNode('A single brass gear starts the line.')
+    '#evolution-description': textNode('A single brass gear starts the line.'),
+    '#gear-purchase-card': elementStub('article'), '#gear-purchase-state': textNode('Need 12 more brass.'),
+    '#load-purchase-card': elementStub('article'), '#load-purchase-state': textNode('Need 10 more brass.'),
+    '#click-upgrade-card': elementStub('article'), '#click-upgrade-level': textNode('Level 0 / 3'), '#click-upgrade-effect': textNode('Current: +0 brass per click'), '#click-upgrade-cost': textNode('Next: 20 brass'), '#click-upgrade-state': textNode('Need 20 more brass.'), '#buy-click-upgrade': elementStub('button'),
+    '#passive-upgrade-card': elementStub('article'), '#passive-upgrade-level': textNode('Level 0 / 3'), '#passive-upgrade-effect': textNode('Current: +0 passive brass / sec'), '#passive-upgrade-cost': textNode('Next: 30 brass'), '#passive-upgrade-state': textNode('Need 30 more brass.'), '#buy-passive-upgrade': elementStub('button'),
+    '#momentum-upgrade-card': elementStub('article'), '#momentum-upgrade-level': textNode('Level 0 / 3'), '#momentum-upgrade-effect': textNode('Current: 2.0s hold before decay'), '#momentum-upgrade-cost': textNode('Next: 25 brass'), '#momentum-upgrade-state': textNode('Need 25 more brass.'), '#buy-momentum-upgrade': elementStub('button'),
+    '#work-order-number': textNode('Order 1 of 4'), '#work-order-title': textNode('Fill the brass bins'), '#work-order-description': textNode('Craft 100 brass from clicks or the workshop line.'), '#work-order-progress': elementStub('progress'), '#work-order-progress-text': textNode('0 / 100 brass crafted'), '#work-order-reward': textNode('Reward: 30 brass'), '#work-order-next': textNode('Next: Set a steady rhythm.'), '#work-order-state': textNode('In progress'), '.orders-panel': elementStub('section'), '#claim-work-order': elementStub('button'), '#total-earned': textNode('0'), '#click-count': textNode('0')
   };
   const assembly = nodes['#gear-assembly'];
   const workbench = nodes['#workbench'];
@@ -92,6 +99,7 @@ function runGameScript() {
     documentElement: { style: rootStyle }
   };
   const window = {
+    matchMedia() { return { matches: options.reducedMotion === true }; },
     setInterval(callback, delay) {
       assert.equal(delay, 1000);
       intervalCallback = callback;
@@ -108,9 +116,8 @@ function runGameScript() {
   });
 
   const controls = {
-    addGear: nodes['#add-gear'],
-    addLoad: nodes['#add-load'],
-    removeLoad: nodes['#remove-load']
+    addGear: nodes['#add-gear'], addLoad: nodes['#add-load'], removeLoad: nodes['#remove-load'],
+    buyClickUpgrade: nodes['#buy-click-upgrade'], buyPassiveUpgrade: nodes['#buy-passive-upgrade'], buyMomentumUpgrade: nodes['#buy-momentum-upgrade'], claimWorkOrder: nodes['#claim-work-order']
   };
   const gears = () => assembly.children.filter(node => node.className === 'gear-button');
   return {
@@ -537,4 +544,125 @@ test('gear purchases progress through coupled and masterwork evolution while pre
     const duration = Number.parseFloat(gear.style.values['--duration']);
     assert.ok(Math.abs(duration / firstDuration - size / firstSize) < 0.00001, `gear ${index + 1} duration should follow its diameter`);
   });
+});
+
+test('upgrade specialties expose purchase state, escalating prices, and distinct effects', () => {
+  const clickGame = runGameScript();
+  assert.equal(clickGame.controls.buyClickUpgrade.disabled, true);
+  assert.equal(clickGame.nodes['#click-upgrade-card'].dataset.state, 'shortfall');
+  assert.match(text(clickGame, '#click-upgrade-state'), /Need 20 more brass/);
+  const clickFunding = earnUntilAffordable(clickGame, '#click-upgrade-cost');
+  assert.equal(clickGame.controls.buyClickUpgrade.disabled, false);
+  assert.equal(clickGame.controls.buyClickUpgrade.dataset.purchaseState, 'ready');
+  clickGame.controls.buyClickUpgrade.listeners.click();
+  assert.equal(numberText(clickGame, '#currency-count'), clickFunding.fundedBalance - 20);
+  assert.equal(text(clickGame, '#click-upgrade-level'), 'Level 1 / 3');
+  assert.equal(text(clickGame, '#click-upgrade-effect'), 'Current: +1 brass per click');
+  assert.equal(text(clickGame, '#click-upgrade-cost'), 'Next: 50 brass');
+  clickGame.setTime(16000); clickGame.tick();
+  assert.equal(text(clickGame, '#click-income'), '2 brass');
+  const afterReset = numberText(clickGame, '#currency-count'); clickGame.clickGear();
+  assert.equal(numberText(clickGame, '#currency-count'), afterReset + 2);
+
+  const passiveGame = runGameScript();
+  const passiveFunding = earnUntilAffordable(passiveGame, '#passive-upgrade-cost');
+  passiveGame.controls.buyPassiveUpgrade.listeners.click();
+  assert.equal(numberText(passiveGame, '#currency-count'), passiveFunding.fundedBalance - 30);
+  assert.equal(text(passiveGame, '#passive-upgrade-level'), 'Level 1 / 3');
+  assert.equal(text(passiveGame, '#passive-upgrade-effect'), 'Current: +1 passive brass / sec');
+  assert.equal(text(passiveGame, '#passive-upgrade-cost'), 'Next: 75 brass');
+  const beforePassiveTick = numberText(passiveGame, '#currency-count'); passiveGame.tick();
+  assert.equal(numberText(passiveGame, '#currency-count'), beforePassiveTick + 1);
+  assert.equal(text(passiveGame, '#passive-income'), '1 brass');
+  assert.equal(text(passiveGame, '#click-income'), '4 brass');
+
+  const momentumGame = runGameScript();
+  const momentumFunding = earnUntilAffordable(momentumGame, '#momentum-upgrade-cost');
+  momentumGame.controls.buyMomentumUpgrade.listeners.click();
+  assert.equal(numberText(momentumGame, '#currency-count'), momentumFunding.fundedBalance - 25);
+  assert.equal(text(momentumGame, '#momentum-upgrade-level'), 'Level 1 / 3');
+  assert.equal(text(momentumGame, '#momentum-upgrade-effect'), 'Current: 2.75s hold before decay');
+  assert.equal(text(momentumGame, '#momentum-upgrade-cost'), 'Next: 63 brass');
+  const momentumBeforeDecay = numberText(momentumGame, '#momentum-count');
+  momentumGame.setTime(2749); momentumGame.tick();
+  assert.equal(numberText(momentumGame, '#momentum-count'), momentumBeforeDecay);
+  momentumGame.setTime(2750); momentumGame.tick();
+  assert.equal(numberText(momentumGame, '#momentum-count'), momentumBeforeDecay - 1);
+});
+
+test('work orders show progress and pay each reward once while advancing to the next goal', () => {
+  const game = runGameScript();
+  assert.equal(text(game, '#work-order-number'), 'Order 1 of 4');
+  assert.equal(text(game, '#work-order-title'), 'Fill the brass bins');
+  assert.equal(game.nodes['#work-order-progress'].max, 100);
+  assert.equal(game.nodes['#work-order-progress'].value, 0);
+  assert.equal(game.nodes['#work-order-progress'].attributes['aria-valuetext'], '0 of 100 brass crafted');
+  assert.equal(game.controls.claimWorkOrder.disabled, true);
+  assert.match(text(game, '#work-order-state'), /100 brass crafted remaining/);
+  while (numberText(game, '#total-earned') < 100) game.clickGear();
+  assert.equal(game.nodes['#work-order-progress'].value, 100);
+  assert.equal(text(game, '#work-order-progress-text'), '100 / 100 brass crafted');
+  assert.equal(game.controls.claimWorkOrder.disabled, false);
+  const beforeFirstReward = numberText(game, '#currency-count'); game.controls.claimWorkOrder.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), beforeFirstReward + 30);
+  assert.equal(text(game, '#work-order-number'), 'Order 2 of 4');
+  assert.equal(text(game, '#work-order-title'), 'Set a steady rhythm');
+  assert.equal(game.nodes['#work-order-progress'].max, 75);
+  assert.equal(game.nodes['#work-order-progress'].value, 30);
+  const afterFirstReward = numberText(game, '#currency-count'); game.controls.claimWorkOrder.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), afterFirstReward);
+  while (numberText(game, '#click-count') < 75) game.clickGear();
+  assert.equal(game.nodes['#work-order-progress'].value, 75);
+  const beforeSecondReward = numberText(game, '#currency-count'); game.controls.claimWorkOrder.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), beforeSecondReward + 45);
+  assert.equal(text(game, '#work-order-number'), 'Order 3 of 4');
+  assert.equal(game.nodes['#work-order-progress'].value, 1);
+  game.controls.addGear.listeners.click();
+  assert.equal(text(game, '#gear-count'), '2');
+  assert.equal(game.nodes['#work-order-progress'].value, 2);
+  const beforeThirdReward = numberText(game, '#currency-count'); game.controls.claimWorkOrder.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), beforeThirdReward + 65);
+  assert.equal(text(game, '#work-order-number'), 'Order 4 of 4');
+  assert.equal(text(game, '#work-order-title'), 'Load the line');
+  game.controls.addLoad.listeners.click();
+  assert.equal(text(game, '#load-count'), '1 / 3');
+  assert.equal(game.nodes['#work-order-progress'].value, 1);
+  const beforeFinalReward = numberText(game, '#currency-count'); game.controls.claimWorkOrder.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), beforeFinalReward + 80);
+  assert.equal(text(game, '#work-order-number'), 'All orders complete');
+  assert.equal(text(game, '#work-order-progress-text'), 'Complete');
+  assert.equal(game.nodes['.orders-panel'].dataset.state, 'complete');
+  assert.equal(game.controls.claimWorkOrder.disabled, true);
+  const certifiedBalance = numberText(game, '#currency-count'); game.controls.claimWorkOrder.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), certifiedBalance);
+});
+
+test('purchase states, live progress text, and reduced-motion feedback remain accessible', () => {
+  const reducedMotionGame = runGameScript({ reducedMotion: true });
+  assert.equal(reducedMotionGame.nodes['#gear-purchase-card'].dataset.state, 'shortfall');
+  assert.equal(reducedMotionGame.nodes['#load-purchase-card'].dataset.state, 'shortfall');
+  assert.match(text(reducedMotionGame, '#gear-purchase-state'), /Need 12 more brass/);
+  assert.match(text(reducedMotionGame, '#load-purchase-state'), /Need 10 more brass/);
+  reducedMotionGame.clickGear();
+  assert.equal(reducedMotionGame.workbench.appended.length, 0);
+  assert.equal(reducedMotionGame.nodes['#status'].dataset.state, 'success');
+  assert.equal(reducedMotionGame.nodes['#momentum-progress'].attributes['aria-valuetext'], '4 clicks to 2×');
+  assert.equal(reducedMotionGame.nodes['#work-order-progress'].attributes['aria-valuetext'], '1 of 100 brass crafted');
+  const normalMotionGame = runGameScript(); normalMotionGame.clickGear();
+  const popup = normalMotionGame.workbench.appended[0];
+  assert.equal(popup.attributes['aria-hidden'], 'true');
+  assert.equal(popup.textContent, '+1 BRASS · 1×');
+  assert.equal(normalMotionGame.gears()[0].type, 'button');
+  assert.match(normalMotionGame.gears()[0].attributes['aria-label'], /Click to collect 1 brass at 1× momentum/);
+});
+
+test('the document exposes stable upgrade, order, focus, and low-motion contracts', () => {
+  ['click-upgrade-card', 'passive-upgrade-card', 'momentum-upgrade-card', 'buy-click-upgrade', 'buy-passive-upgrade', 'buy-momentum-upgrade', 'work-order-progress', 'work-order-progress-text', 'claim-work-order', 'gear-purchase-state', 'load-purchase-state'].forEach(id => assert.ok(html.includes('id="' + id + '"') || html.includes("id='" + id + "'"), id + ' should be present'));
+  assert.match(html, /<progress[^>]+id=["']work-order-progress["'][^>]+aria-label=/);
+  assert.match(html, /<progress[^>]+id=["']momentum-progress["'][^>]+aria-describedby=/);
+  assert.match(html, /button:focus-visible/);
+  assert.match(html, /role=["']status["'][^>]+aria-live=["']polite["']/);
+  assert.ok(html.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(html.includes('.gear, .pop { animation: none'));
+  assert.ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)"));
 });
