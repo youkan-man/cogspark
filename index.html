@@ -77,6 +77,19 @@
     .evolution span { color: #e9b768; font: 700 10px/1.2 Arial, sans-serif; letter-spacing: .13em; text-transform: uppercase; }
     .evolution strong { color: #fff0d2; font-size: 14px; font-weight: 500; }
     .evolution small { color: var(--muted); font: 11px/1.35 Arial, sans-serif; }
+    .momentum-panel { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(118px, .65fr) minmax(180px, 1.35fr) minmax(150px, .9fr); align-items: center; gap: 14px; margin: 15px 42px 0; padding: 12px 15px; border: 1px solid #f4b64e55; border-radius: 11px; background: linear-gradient(90deg, #241511cc, #4c2b19a6); box-shadow: inset 0 1px #ffe7a21c, 0 7px 18px #0003; transition: border-color .2s ease, box-shadow .2s ease; }
+    .momentum-stat { display: grid; gap: 3px; }
+    .momentum-label { color: #edbd71; font: 700 10px/1.2 Arial, sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+    .momentum-stat strong { color: #fff2d4; font-size: 19px; font-weight: 500; }
+    .momentum-track { display: grid; gap: 5px; }
+    .momentum-track progress { width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 999px; appearance: none; background: #170e0c; }
+    .momentum-track progress::-webkit-progress-bar { background: #170e0c; }
+    .momentum-track progress::-webkit-progress-value { background: linear-gradient(90deg, #dc7e2e, #ffe29a); }
+    .momentum-track progress::-moz-progress-bar { background: linear-gradient(90deg, #dc7e2e, #ffe29a); }
+    .momentum-track span, .momentum-expiry { color: var(--muted); font: 11px/1.3 Arial, sans-serif; }
+    .momentum-expiry { padding-left: 12px; border-left: 1px solid #f6d2932c; }
+    .machine[data-momentum-tier="2"] .momentum-panel, .machine[data-momentum-tier="3"] .momentum-panel, .machine[data-momentum-tier="4"] .momentum-panel { border-color: #f4b64e99; box-shadow: inset 0 1px #ffe7a244, 0 0 22px #e6963433; }
+    .machine[data-momentum-tier="5"] .momentum-panel { border-color: #ffe4a1; box-shadow: inset 0 1px #fff0bd77, 0 0 28px #f4b64e66; }
 
     .workbench { position: relative; z-index: 1; flex: 1 1 330px; min-height: 280px; margin: 5px 42px 0; }
     .assembly { position: relative; width: min(760px, 100%); height: auto; aspect-ratio: 19 / 10; margin: 0 auto; }
@@ -118,10 +131,11 @@
       main { display: block; padding: 0; } .machine { min-height: 100vh; border-radius: 0; } header { padding: 28px 25px 0; } .hint { display: none; }
       .stats { padding: 20px 25px 12px; } .stat { min-width: 96px; flex: 1 1 96px; padding: 10px; } .stat strong { font-size: 20px; }
       .controls { gap: 7px 10px; padding: 0 25px; } .load-note { flex-basis: 100%; } .evolution { flex-basis: 100%; padding-left: 0; border-left: 0; }
+      .momentum-panel { grid-template-columns: 1fr 1fr; gap: 10px; margin: 13px 25px 0; } .momentum-track { grid-column: 1 / -1; grid-row: 2; } .momentum-expiry { padding-left: 0; border-left: 0; }
       .workbench { min-height: 230px; margin: 4px 16px 0; } .assembly { width: 100%; }
       .footer { margin: 0 25px 21px; flex-wrap: wrap; }
     }
-    @media (prefers-reduced-motion: reduce) { .gear { animation-duration: 20s !important; } }
+    @media (prefers-reduced-motion: reduce) { .gear { animation-duration: 20s !important; } .momentum-panel { transition: none; } .pop { animation: none; } }
   </style>
 </head>
 <body>
@@ -146,6 +160,11 @@
         <span class="load-note">Load improves income, but slows the gears by 2 RPM each stage.</span>
         <div class="evolution" aria-live="polite"><span>Workshop evolution</span><strong id="evolution-stage">Foundry spark</strong><small id="evolution-description">A single brass gear starts the line.</small></div>
       </div>
+      <section class="momentum-panel" aria-label="Click momentum">
+        <div class="momentum-stat"><span class="momentum-label">Flywheel momentum</span><strong id="momentum-count">0 / 20</strong></div>
+        <div class="momentum-track"><span class="momentum-label">Next multiplier</span><progress id="momentum-progress" value="0" max="5" aria-label="Momentum toward next multiplier" aria-describedby="momentum-progress-text"></progress><span id="momentum-progress-text">5 clicks to 2×</span></div>
+        <div class="momentum-stat momentum-expiry"><span class="momentum-label">Current click</span><strong id="momentum-multiplier">1×</strong><span id="momentum-expiry">Build momentum to prime the flywheel.</span></div>
+      </section>
       <div class="workbench" id="workbench">
         <div class="assembly" id="gear-assembly" role="group" aria-label="Interlocking gear assembly">
           <div class="glow"></div>
@@ -158,6 +177,13 @@
     <defs><radialGradient id="metal"><stop stop-color="#ffe4a1"/><stop offset=".46" stop-color="#d8872d"/><stop offset="1" stop-color="#74351d"/></radialGradient><radialGradient id="hub"><stop stop-color="#ffe9ad"/><stop offset="1" stop-color="#aa5922"/></radialGradient><g id="gear-shape"><path class="teeth" d="M84 5h32l5 19 17 7 16-12 23 23-12 16 7 17 19 5v32l-19 5-7 17 12 16-23 23-16-12-17 7-5 19H84l-5-19-17-7-16 12-23-23 12-16-7-17-19-5V80l19-5 7-17-12-16 23-23 16 12 17-7z"/><circle class="body" cx="100" cy="100" r="68"/><circle class="rim" cx="100" cy="100" r="55"/><circle class="hub" cx="100" cy="100" r="31"/><circle class="hole" cx="100" cy="100" r="12"/><path class="shine" d="M54 84a49 49 0 0 1 39-31"/><g class="bolts"><circle cx="100" cy="54" r="5"/><circle cx="146" cy="100" r="5"/><circle cx="100" cy="146" r="5"/><circle cx="54" cy="100" r="5"/></g></g></defs>
   </svg>
   <script>
+    const queryOptional = selector => {
+      try {
+        return document.querySelector(selector);
+      } catch (error) {
+        return null;
+      }
+    };
     const elements = {
       currency: document.querySelector('#currency-count'),
       clickIncome: document.querySelector('#click-income'),
@@ -176,12 +202,21 @@
       removeLoad: document.querySelector('#remove-load'),
       loadCost: document.querySelector('#load-cost'),
       evolutionStage: document.querySelector('#evolution-stage'),
-      evolutionDescription: document.querySelector('#evolution-description')
+      evolutionDescription: document.querySelector('#evolution-description'),
+      momentum: queryOptional('#momentum-count'),
+      momentumMultiplier: queryOptional('#momentum-multiplier'),
+      momentumProgress: queryOptional('#momentum-progress'),
+      momentumProgressText: queryOptional('#momentum-progress-text'),
+      momentumExpiry: queryOptional('#momentum-expiry')
     };
-    const gameState = { currency: 0, installedGears: 1, load: 0, fractionalIncome: 0 };
+    const gameState = { currency: 0, installedGears: 1, load: 0, fractionalIncome: 0, momentum: 0, lastClickAt: null, decaySteps: 0 };
     const loadCosts = [10, 30, 70];
     const gearCosts = [12, 36, 90, 180];
     const maxLoad = loadCosts.length;
+    const momentumPerMultiplier = 5;
+    const maxMomentum = 20;
+    const momentumGraceMs = 2000;
+    const momentumDecayMs = 1000;
     const gearBlueprints = [
       { diameter: 230, x: 19.74, y: 62.5, tone: '#d69036' },
       { diameter: 165, x: 42.09, y: 62.5, tone: '#a85625' },
@@ -191,12 +226,64 @@
     ];
     const gearElements = [];
 
-    const clickIncome = () => 1 + gameState.load * 2;
+    const baseClickIncome = () => 1 + gameState.load * 2;
+    const clickMultiplier = () => 1 + Math.floor(gameState.momentum / momentumPerMultiplier);
+    const clickIncome = () => baseClickIncome() * clickMultiplier();
     const passiveIncome = () => gameState.load;
     const rpm = () => Math.max(2, 8 + (gameState.installedGears - 1) * 2 - gameState.load * 2);
     const nextGearCost = () => gearCosts[gameState.installedGears - 1];
     const nextLoadCost = () => loadCosts[gameState.load];
     const formatBrass = value => Number.isInteger(value) ? String(value) : value.toFixed(1);
+
+    function decayMomentum(now = Date.now()) {
+      if (!gameState.momentum || gameState.lastClickAt === null) return false;
+      const elapsedSinceClick = now - gameState.lastClickAt;
+      if (elapsedSinceClick < momentumGraceMs) return false;
+      const elapsedDecaySteps = Math.floor((elapsedSinceClick - momentumGraceMs) / momentumDecayMs) + 1;
+      if (elapsedDecaySteps <= gameState.decaySteps) return false;
+
+      gameState.momentum = Math.max(0, gameState.momentum - (elapsedDecaySteps - gameState.decaySteps));
+      gameState.decaySteps = elapsedDecaySteps;
+      if (!gameState.momentum) {
+        gameState.lastClickAt = null;
+        gameState.decaySteps = 0;
+      }
+      return true;
+    }
+
+    function buildMomentum(now = Date.now()) {
+      decayMomentum(now);
+      gameState.momentum = Math.min(maxMomentum, gameState.momentum + 1);
+      gameState.lastClickAt = now;
+      gameState.decaySteps = 0;
+    }
+
+    function momentumExpiryText(now = Date.now()) {
+      if (!gameState.momentum || gameState.lastClickAt === null) return 'Build momentum to prime the flywheel.';
+      const nextDecayAt = gameState.lastClickAt + momentumGraceMs + gameState.decaySteps * momentumDecayMs;
+      const millisecondsRemaining = Math.max(0, nextDecayAt - now);
+      if (now < gameState.lastClickAt + momentumGraceMs) return `Momentum holds for ${(millisecondsRemaining / 1000).toFixed(1)}s.`;
+      return `Decays in ${(millisecondsRemaining / 1000).toFixed(1)}s.`;
+    }
+
+    function renderMomentum(now = Date.now()) {
+      const atMaximum = gameState.momentum === maxMomentum;
+      const progress = atMaximum ? momentumPerMultiplier : gameState.momentum % momentumPerMultiplier;
+      const clicksToNext = momentumPerMultiplier - progress;
+      const nextMultiplier = clickMultiplier() + 1;
+
+      if (elements.momentum) elements.momentum.textContent = `${gameState.momentum} / ${maxMomentum}`;
+      if (elements.momentumMultiplier) elements.momentumMultiplier.textContent = `${clickMultiplier()}×`;
+      if (elements.momentumProgress) {
+        elements.momentumProgress.max = momentumPerMultiplier;
+        elements.momentumProgress.value = progress;
+        if (typeof elements.momentumProgress.setAttribute === 'function') {
+          elements.momentumProgress.setAttribute('aria-valuetext', atMaximum ? 'Maximum multiplier reached' : `${clicksToNext} clicks to ${nextMultiplier}×`);
+        }
+      }
+      if (elements.momentumProgressText) elements.momentumProgressText.textContent = atMaximum ? 'Maximum 5× multiplier reached' : `${clicksToNext} clicks to ${nextMultiplier}×`;
+      if (elements.momentumExpiry) elements.momentumExpiry.textContent = momentumExpiryText(now);
+    }
 
     function getEvolutionStage(installedGears) {
       if (installedGears >= 5) {
@@ -247,11 +334,11 @@
         button.style.setProperty('--duration', `${duration}s`);
         button.style.setProperty('--direction', index % 2 ? 'reverse' : 'normal');
         button.style.setProperty('--tone', stage.tone || blueprint.tone);
-        button.setAttribute('aria-label', `Gear ${index + 1}. Click to collect ${clickIncome()} brass.`);
+        button.setAttribute('aria-label', `Gear ${index + 1}. Click to collect ${clickIncome()} brass at ${clickMultiplier()}× momentum.`);
       });
     }
 
-    function render() {
+    function render(now = Date.now()) {
       const loadCost = nextLoadCost();
       const gearCost = nextGearCost();
       const stage = getEvolutionStage(gameState.installedGears);
@@ -270,33 +357,52 @@
       elements.addLoad.textContent = loadCost ? `Add load · ${loadCost} brass` : 'Maximum load reached';
       elements.loadCost.textContent = loadCost ? `Next load: ${loadCost} brass` : 'Load capacity reached';
       elements.machine.dataset.stage = stage.key;
+      elements.machine.dataset.momentumTier = clickMultiplier();
       elements.evolutionStage.textContent = stage.name;
       elements.evolutionDescription.textContent = stage.description;
       document.documentElement.style.setProperty('--speed', `${Math.max(1.1, 60 / rpm())}s`);
+      renderMomentum(now);
       renderGearAssembly();
     }
 
-    function showPop(event, amount) {
+    function showPop(event, amount, multiplier) {
       const pop = document.createElement('span');
       pop.className = 'pop';
-      pop.textContent = `+${amount} BRASS`;
+      pop.textContent = `+${amount} BRASS · ${multiplier}×`;
       const box = elements.workbench.getBoundingClientRect();
       const x = Number.isFinite(event.clientX) ? event.clientX - box.left : (box.width || 0) / 2;
       const y = Number.isFinite(event.clientY) ? event.clientY - box.top : (box.height || 0) / 2;
       pop.style.left = `${x}px`;
       pop.style.top = `${y}px`;
       elements.workbench.append(pop);
-      pop.addEventListener('animationend', () => pop.remove());
+      const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduceMotion && typeof window.setTimeout === 'function') {
+        window.setTimeout(() => pop.remove(), 700);
+      } else {
+        pop.addEventListener('animationend', () => pop.remove());
+      }
     }
 
     elements.workbench.addEventListener('click', event => {
       const gear = event.target.closest('.gear-button');
       if (!gear || !elements.assembly.contains(gear)) return;
+      const now = Date.now();
+      const previousMultiplier = clickMultiplier();
+      buildMomentum(now);
       const earned = clickIncome();
       gameState.currency += earned;
-      elements.status.textContent = `+${earned} brass. ${gameState.load ? 'The loaded gears earn more, but turn slower.' : 'More brass, more power.'}`;
-      showPop(event, earned);
-      render();
+      const multiplier = clickMultiplier();
+      const reachedMultiplier = multiplier > previousMultiplier;
+      const feedback = multiplier === 5 && reachedMultiplier
+        ? 'Maximum 5× momentum reached!'
+        : reachedMultiplier
+          ? `Momentum surged to ${multiplier}×!`
+          : gameState.load
+            ? 'The loaded gears earn more, but turn slower.'
+            : 'Keep the flywheel turning.';
+      elements.status.textContent = `+${earned} brass at ${multiplier}× momentum. ${feedback}`;
+      showPop(event, earned, multiplier);
+      render(now);
     });
 
     elements.addGear.addEventListener('click', () => {
@@ -318,7 +424,14 @@
 
     elements.addLoad.addEventListener('click', () => {
       const cost = nextLoadCost();
-      if (gameState.load === maxLoad || gameState.currency < cost) return;
+      if (gameState.load === maxLoad) {
+        elements.status.textContent = 'Load capacity is already at its maximum.';
+        return;
+      }
+      if (gameState.currency < cost) {
+        elements.status.textContent = `Need ${cost - gameState.currency} more brass for the next load.`;
+        return;
+      }
       gameState.currency -= cost;
       gameState.load += 1;
       elements.status.textContent = `Load raised to ${gameState.load}. Income is higher; rotation is now ${rpm()} RPM.`;
@@ -333,10 +446,11 @@
     });
 
     window.setInterval(() => {
+      const now = Date.now();
+      const momentumChanged = decayMomentum(now);
       const income = passiveIncome();
-      if (!income) return;
-      gameState.currency += income;
-      render();
+      if (income) gameState.currency += income;
+      if (income || momentumChanged || gameState.momentum) render(now);
     }, 1000);
 
     render();
