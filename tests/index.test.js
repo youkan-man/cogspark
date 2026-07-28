@@ -9,85 +9,324 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 
 function textNode(value) {
   let text = String(value);
-  return Object.defineProperty({}, 'textContent', {
-    enumerable: true,
-    get() { return text; },
-    set(nextValue) { text = String(nextValue); }
-  });
+  return {
+    get textContent() { return text; },
+    set textContent(nextValue) { text = String(nextValue); }
+  };
+}
+
+function styleStub() {
+  return {
+    values: {},
+    setProperty(name, value) { this.values[name] = String(value); }
+  };
+}
+
+function elementStub(tagName) {
+  return {
+    tagName,
+    className: '',
+    type: '',
+    textContent: '',
+    innerHTML: '',
+    disabled: false,
+    dataset: {},
+    attributes: {},
+    children: [],
+    listeners: {},
+    style: styleStub(),
+    addEventListener(type, listener) { this.listeners[type] = listener; },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    append(child) { child.parentNode = this; this.children.push(child); },
+    contains(child) { return this.children.includes(child); },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 400, height: 240 }; },
+    remove() { this.removed = true; },
+    closest(selector) {
+      return selector === '.gear-button' && this.className === 'gear-button' ? this : null;
+    }
+  };
 }
 
 function runGameScript() {
-  const count = textNode('0');
-  const speed = textNode('8');
-  const status = textNode('The workshop hums quietly.');
-  const workbench = {
-    appended: [],
-    getBoundingClientRect: () => ({ left: 0, top: 0 }),
-    append(node) { this.appended.push(node); }
+  const nodes = {
+    '#currency-count': textNode('0'),
+    '#click-income': textNode('1'),
+    '#passive-income': textNode('0'),
+    '#load-count': textNode('0 / 3'),
+    '#gear-count': textNode('1'),
+    '#speed-count': textNode('8'),
+    '#status': textNode('The workshop hums quietly.'),
+    '.machine': elementStub('section'),
+    '#workbench': elementStub('div'),
+    '#gear-assembly': elementStub('div'),
+    '#add-gear': elementStub('button'),
+    '#gear-cost': textNode('Next gear: 12 brass'),
+    '#gear-added': textNode('Added gears: 0'),
+    '#add-load': elementStub('button'),
+    '#remove-load': elementStub('button'),
+    '#load-cost': textNode('Next load: 10 brass'),
+    '#evolution-stage': textNode('Foundry spark'),
+    '#evolution-description': textNode('A single brass gear starts the line.')
   };
-  const buttons = Array.from({ length: 3 }, () => ({ listener: null, addEventListener(type, listener) {
-    assert.equal(type, 'click');
-    this.listener = listener;
-  }}));
-  const rootStyle = { values: {}, setProperty(name, value) { this.values[name] = value; } };
+  const assembly = nodes['#gear-assembly'];
+  const workbench = nodes['#workbench'];
+  workbench.appended = [];
+  workbench.append = function append(node) {
+    node.parentNode = this;
+    this.appended.push(node);
+  };
+  const rootStyle = styleStub();
+  let intervalCallback;
   const document = {
     querySelector(selector) {
-      return {
-        '#gear-count': count,
-        '#speed-count': speed,
-        '#status': status,
-        '#workbench': workbench
-      }[selector];
+      if (!(selector in nodes)) throw new Error(`Unexpected selector: ${selector}`);
+      return nodes[selector];
     },
-    querySelectorAll(selector) {
-      assert.equal(selector, '.gear-button');
-      return buttons;
-    },
-    createElement(tag) {
-      return {
-        tagName: tag,
-        className: '',
-        textContent: '',
-        style: {},
-        addEventListener() {},
-        remove() { this.removed = true; }
-      };
-    },
+    createElement(tagName) { return elementStub(tagName); },
     documentElement: { style: rootStyle }
   };
+  const window = {
+    setInterval(callback, delay) {
+      assert.equal(delay, 1000);
+      intervalCallback = callback;
+      return 1;
+    }
+  };
+  const scriptStart = html.indexOf('<script>');
+  const scriptEnd = html.indexOf('</script>', scriptStart);
+  assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, 'the game script should be embedded in index.html');
+  vm.runInNewContext(html.slice(scriptStart + '<script>'.length, scriptEnd), { document, window });
 
-  const script = html.match(/<script>\s*([\s\S]*?)\s*<\/script>/);
-  assert.ok(script, 'the game script should be embedded in index.html');
-  vm.runInNewContext(script[1], { document });
-  return { count, speed, status, workbench, buttons, rootStyle };
+  const controls = {
+    addGear: nodes['#add-gear'],
+    addLoad: nodes['#add-load'],
+    removeLoad: nodes['#remove-load']
+  };
+  const gears = () => assembly.children.filter(node => node.className === 'gear-button');
+  return {
+    nodes,
+    assembly,
+    workbench,
+    rootStyle,
+    controls,
+    gears,
+    clickGear(index = 0) {
+      const gear = gears()[index];
+      assert.ok(gear, `gear ${index + 1} should exist`);
+      workbench.listeners.click({ target: gear, clientX: 10, clientY: 20 });
+    },
+    earn(clicks, index = 0) {
+      for (let i = 0; i < clicks; i += 1) this.clickGear(index);
+    },
+    tick() {
+      assert.equal(typeof intervalCallback, 'function', 'the passive income timer should be registered');
+      intervalCallback();
+    }
+  };
 }
 
-test('index.html is a standalone browser document with multiple 3D-styled gears', () => {
+function text(game, selector) {
+  return game.nodes[selector].textContent;
+}
+
+test('the standalone document exposes the clicker, load, evolution, and accessible gear structure', () => {
   assert.match(html, /<!doctype html>/i);
-  assert.match(html, /<meta[^>]+name=["']viewport["']/i);
-  assert.match(html, /class=["'][^"']*gear-button/);
-  assert.equal((html.match(/class=["'][^"']*gear-button/g) || []).length, 3);
-  assert.match(html, /<svg[^>]+class=["'][^"']*gear/);
-  assert.match(html, /radialGradient/);
-  assert.match(html, /drop-shadow/);
-  assert.match(html, /@keyframes\s+turn/);
-  assert.match(html, /animation:\s*turn/);
+  assert.match(html, /<meta[^>]+viewport/i);
+  assert.match(html, /id=[^>]*currency-count/);
+  assert.match(html, /id=[^>]*add-gear/);
+  assert.match(html, /id=[^>]*add-load/);
+  assert.match(html, /id=[^>]*evolution-stage/);
+  assert.ok(html.includes('.gear-button'));
+  assert.ok(html.includes('<svg class='));
+  assert.ok(html.includes('gear-shape'));
+  assert.ok(html.includes('radialGradient'));
+  assert.ok(html.includes('drop-shadow'));
+  assert.ok(html.includes('@keyframes turn'));
+  assert.ok(html.includes('animation: turn var(--duration)'));
+  assert.ok(html.includes('prefers-reduced-motion'));
+  assert.match(html, /aria-live=[^>]+polite/);
 });
 
-test('clicking any gear increases the displayed gear count and RPM', () => {
+test('the workshop starts with one gear, disabled unfunded purchases, and the first evolution stage', () => {
   const game = runGameScript();
-  assert.ok(game.buttons.every(button => button.listener), 'every gear must be clickable');
+  assert.equal(text(game, '#currency-count'), '0');
+  assert.equal(text(game, '#click-income'), '1 brass');
+  assert.equal(text(game, '#passive-income'), '0 brass');
+  assert.equal(text(game, '#load-count'), '0 / 3');
+  assert.equal(text(game, '#gear-count'), '1');
+  assert.equal(text(game, '#speed-count'), '8');
+  assert.equal(text(game, '#gear-cost'), 'Next gear: 12 brass');
+  assert.equal(text(game, '#load-cost'), 'Next load: 10 brass');
+  assert.equal(text(game, '#evolution-stage'), 'Foundry spark');
+  assert.equal(game.nodes['.machine'].dataset.stage, 'spark');
+  assert.equal(game.nodes['#add-gear'].textContent, 'Add gear · 12 brass');
+  assert.equal(game.nodes['#add-gear'].disabled, true);
+  assert.equal(game.nodes['#add-load'].disabled, true);
+  assert.equal(game.nodes['#remove-load'].disabled, true);
+  assert.equal(game.assembly.children.length, 1);
+  const gear = game.gears()[0];
+  assert.equal(gear.dataset.gearIndex, '1');
+  assert.equal(gear.style.values['--direction'], 'normal');
+  assert.equal(gear.style.values['--duration'], '7.5s');
+  assert.equal(game.rootStyle.values['--speed'], '7.5s');
+  assert.match(gear.attributes['aria-label'], /Gear 1/);
+});
 
-  game.buttons[0].listener({ clientX: 10, clientY: 20 });
-  assert.equal(game.count.textContent, '1');
-  assert.equal(game.speed.textContent, '10');
-  assert.equal(game.rootStyle.values['--speed'], '6s');
-  assert.equal(game.status.textContent, 'More brass, more power.');
+test('clicking any installed gear increases brass, refreshes income text, and shows a removable popup', () => {
+  const game = runGameScript();
+  game.clickGear();
+  assert.equal(text(game, '#currency-count'), '1');
+  assert.equal(text(game, '#click-income'), '1 brass');
+  assert.equal(text(game, '#passive-income'), '0 brass');
+  assert.equal(text(game, '#status'), '+1 brass. More brass, more power.');
+  assert.equal(game.workbench.appended.length, 1);
+  const popup = game.workbench.appended[0];
+  assert.equal(popup.textContent, '+1 BRASS');
+  assert.equal(popup.style.left, '10px');
+  assert.equal(popup.style.top, '20px');
+  assert.equal(typeof popup.listeners.animationend, 'function');
+  popup.listeners.animationend();
+  assert.equal(popup.removed, true);
+});
 
-  game.buttons[2].listener({ clientX: 30, clientY: 40 });
-  assert.equal(game.count.textContent, '2');
-  assert.equal(game.speed.textContent, '12');
-  assert.equal(game.rootStyle.values['--speed'], '5s');
-  assert.equal(game.workbench.appended.length, 2);
-  assert.ok(game.workbench.appended.every(pop => pop.textContent === '+1 GEAR'));
+test('load consumes brass, raises click and passive income, slows rotation, and respects its limits', () => {
+  const game = runGameScript();
+  game.controls.addLoad.listeners.click();
+  assert.equal(text(game, '#load-count'), '0 / 3');
+  assert.equal(text(game, '#currency-count'), '0');
+
+  game.earn(10);
+  assert.equal(game.controls.addLoad.disabled, false);
+  game.controls.addLoad.listeners.click();
+  assert.equal(text(game, '#currency-count'), '0');
+  assert.equal(text(game, '#load-count'), '1 / 3');
+  assert.equal(text(game, '#click-income'), '3 brass');
+  assert.equal(text(game, '#passive-income'), '1 brass');
+  assert.equal(text(game, '#speed-count'), '6');
+  assert.equal(game.rootStyle.values['--speed'], '10s');
+  assert.match(text(game, '#status'), /Income is higher; rotation is now 6 RPM/);
+  game.tick();
+  assert.equal(text(game, '#currency-count'), '1');
+
+  game.earn(10);
+  game.controls.addLoad.listeners.click();
+  assert.equal(text(game, '#load-count'), '2 / 3');
+  assert.equal(text(game, '#click-income'), '5 brass');
+  assert.equal(text(game, '#passive-income'), '2 brass');
+  assert.equal(text(game, '#speed-count'), '4');
+  assert.equal(text(game, '#load-cost'), 'Next load: 70 brass');
+
+  game.earn(14);
+  game.controls.addLoad.listeners.click();
+  assert.equal(text(game, '#load-count'), '3 / 3');
+  assert.equal(text(game, '#click-income'), '7 brass');
+  assert.equal(text(game, '#passive-income'), '3 brass');
+  assert.equal(text(game, '#speed-count'), '2');
+  assert.equal(game.controls.addLoad.disabled, true);
+  assert.equal(game.controls.addLoad.textContent, 'Maximum load reached');
+  assert.equal(text(game, '#load-cost'), 'Load capacity reached');
+  const currencyAtLimit = text(game, '#currency-count');
+  game.controls.addLoad.listeners.click();
+  assert.equal(text(game, '#currency-count'), currencyAtLimit);
+  assert.equal(text(game, '#load-count'), '3 / 3');
+
+  game.controls.removeLoad.listeners.click();
+  assert.equal(text(game, '#load-count'), '2 / 3');
+  assert.equal(text(game, '#speed-count'), '4');
+  assert.equal(game.controls.removeLoad.disabled, false);
+});
+
+test('adding a gear spends the advertised cost, installs an adjacent counter-rotating gear, and keeps it clickable', () => {
+  const game = runGameScript();
+  game.controls.addGear.listeners.click();
+  assert.equal(text(game, '#gear-count'), '1');
+  assert.equal(text(game, '#currency-count'), '0');
+  assert.match(text(game, '#status'), /Need 12 more brass/);
+
+  game.earn(11);
+  assert.equal(game.controls.addGear.disabled, true);
+  game.controls.addGear.listeners.click();
+  assert.equal(text(game, '#gear-count'), '1');
+  game.earn(1);
+  game.controls.addGear.listeners.click();
+
+  assert.equal(text(game, '#currency-count'), '0');
+  assert.equal(text(game, '#gear-count'), '2');
+  assert.equal(text(game, '#gear-added'), 'Added gears: 1');
+  assert.equal(text(game, '#gear-cost'), 'Next gear: 36 brass');
+  const gears = game.gears();
+  assert.equal(gears.length, 2);
+  assert.equal(gears[0].style.values['--direction'], 'normal');
+  assert.equal(gears[1].style.values['--direction'], 'reverse');
+  assert.equal(gears[0].style.values['--x'], '19.74%');
+  assert.equal(gears[1].style.values['--x'], '42.09%');
+  assert.equal(gears[0].style.values['--y'], gears[1].style.values['--y']);
+  assert.ok(Number.parseFloat(gears[1].style.values['--size']) < Number.parseFloat(gears[0].style.values['--size']));
+  assert.ok(gears[1].innerHTML.includes('svg'));
+  assert.match(gears[1].attributes['aria-label'], /Gear 2.*collect 1 brass/);
+
+  game.clickGear(1);
+  assert.equal(text(game, '#currency-count'), '1');
+  assert.equal(text(game, '#status'), '+1 brass. More brass, more power.');
+});
+
+function assertInterlocking(gears) {
+  const points = gears.map(gear => ({
+    x: Number.parseFloat(gear.style.values['--x']),
+    y: Number.parseFloat(gear.style.values['--y']) * 10 / 19,
+    radius: Number.parseFloat(gear.style.values['--size']) / 2
+  }));
+  for (let index = 1; index < points.length; index += 1) {
+    const dx = points[index].x - points[index - 1].x;
+    const dy = points[index].y - points[index - 1].y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    assert.ok(distance <= points[index].radius + points[index - 1].radius + 0.01, `gears ${index} and ${index + 1} should touch`);
+  }
+}
+
+test('gear purchases progress through coupled and masterwork evolution while preserving mesh geometry and speed ratios', () => {
+  const game = runGameScript();
+  const buyNext = cost => {
+    game.earn(cost);
+    assert.equal(game.controls.addGear.disabled, false);
+    game.controls.addGear.listeners.click();
+  };
+
+  buyNext(12);
+  buyNext(36);
+  assert.equal(text(game, '#gear-count'), '3');
+  assert.equal(game.nodes['.machine'].dataset.stage, 'coupled');
+  assert.equal(text(game, '#evolution-stage'), 'Coupled drive');
+  assert.match(text(game, '#evolution-description'), /linked gears gain stronger rims/);
+
+  buyNext(90);
+  assert.equal(text(game, '#gear-count'), '4');
+  assert.equal(game.nodes['.machine'].dataset.stage, 'coupled');
+
+  buyNext(180);
+  assert.equal(text(game, '#currency-count'), '0');
+  assert.equal(text(game, '#gear-count'), '5');
+  assert.equal(text(game, '#gear-added'), 'Added gears: 4');
+  assert.equal(game.nodes['.machine'].dataset.stage, 'masterwork');
+  assert.equal(text(game, '#evolution-stage'), 'Polished works');
+  assert.match(text(game, '#evolution-description'), /finished train/);
+  assert.equal(text(game, '#speed-count'), '16');
+  assert.equal(game.rootStyle.values['--speed'], '3.75s');
+  assert.equal(game.controls.addGear.disabled, true);
+  assert.equal(game.controls.addGear.textContent, 'Assembly complete');
+  assert.equal(text(game, '#gear-cost'), 'All five gear slots are engaged');
+
+  const gears = game.gears();
+  assert.equal(gears.length, 5);
+  assertInterlocking(gears);
+  const firstSize = Number.parseFloat(gears[0].style.values['--size']);
+  const firstDuration = Number.parseFloat(gears[0].style.values['--duration']);
+  gears.forEach((gear, index) => {
+    assert.equal(gear.style.values['--direction'], index % 2 ? 'reverse' : 'normal');
+    assert.equal(gear.style.values['--tone'], '#cf8b38');
+    assert.equal(gear.attributes['aria-label'], `Gear ${index + 1}. Click to collect 1 brass.`);
+    const size = Number.parseFloat(gear.style.values['--size']);
+    const duration = Number.parseFloat(gear.style.values['--duration']);
+    assert.ok(Math.abs(duration / firstDuration - size / firstSize) < 0.00001, `gear ${index + 1} duration should follow its diameter`);
+  });
 });
