@@ -179,7 +179,10 @@ test('the standalone document exposes the clicker, load, evolution, and accessib
   assert.ok(html.includes('animation: turn var(--duration)'));
   assert.ok(html.includes('prefers-reduced-motion'));
   assert.match(html, /aria-live=[^>]+polite/);
-  assert.match(html, /<progress[^>]+momentum-progress/);
+  assert.match(html, /<progress[^>]*id=["']momentum-progress["'][^>]*aria-label=/);
+  assert.match(html, /id=["']status["'][^>]*role=["']status["'][^>]*aria-live=["']polite["']/);
+  assert.match(html, /<button[^>]+type=["']button["']/);
+  assert.match(html, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.pop\s*\{\s*animation:\s*none/);
 });
 
 test('the workshop starts with one gear, disabled unfunded purchases, and the first evolution stage', () => {
@@ -206,11 +209,74 @@ test('the workshop starts with one gear, disabled unfunded purchases, and the fi
   assert.equal(game.nodes['#remove-load'].disabled, true);
   assert.equal(game.assembly.children.length, 1);
   const gear = game.gears()[0];
+  assert.equal(gear.type, 'button');
   assert.equal(gear.dataset.gearIndex, '1');
   assert.equal(gear.style.values['--direction'], 'normal');
   assert.equal(gear.style.values['--duration'], '7.5s');
   assert.equal(game.rootStyle.values['--speed'], '7.5s');
   assert.match(gear.attributes['aria-label'], /Gear 1/);
+});
+
+test('momentum changes multiplier at every five-click boundary and stops at 5x', () => {
+  const game = runGameScript();
+  const boundaries = [
+    { clicks: 4, momentum: 4, multiplier: 1, currency: 4 },
+    { clicks: 5, momentum: 5, multiplier: 2, currency: 6 },
+    { clicks: 9, momentum: 9, multiplier: 2, currency: 14 },
+    { clicks: 10, momentum: 10, multiplier: 3, currency: 17 },
+    { clicks: 14, momentum: 14, multiplier: 3, currency: 29 },
+    { clicks: 15, momentum: 15, multiplier: 4, currency: 33 },
+    { clicks: 19, momentum: 19, multiplier: 4, currency: 49 },
+    { clicks: 20, momentum: 20, multiplier: 5, currency: 54 }
+  ];
+
+  boundaries.forEach(boundary => {
+    while (text(game, '#momentum-count') !== `${boundary.momentum} / 20`) game.clickGear();
+    assert.equal(numberText(game, '#currency-count'), boundary.currency);
+    assert.equal(text(game, '#momentum-multiplier'), `${boundary.multiplier}×`);
+    assert.equal(text(game, '#click-income'), `${boundary.multiplier} brass`);
+    assert.equal(game.nodes['#momentum-progress'].value, boundary.momentum === 20 ? 5 : boundary.momentum % 5);
+  });
+
+  game.clickGear();
+  assert.equal(numberText(game, '#currency-count'), 59);
+  assert.equal(text(game, '#momentum-count'), '20 / 20');
+  assert.equal(text(game, '#momentum-multiplier'), '5×');
+  assert.equal(text(game, '#momentum-progress-text'), 'Maximum 5× multiplier reached');
+  assert.equal(game.nodes['#momentum-progress'].value, 5);
+  assert.equal(game.nodes['#momentum-progress'].max, 5);
+  assert.equal(game.nodes['#momentum-progress'].attributes['aria-valuetext'], 'Maximum multiplier reached');
+});
+
+test('momentum holds through its grace period, decays one step at a time, and returns to zero', () => {
+  const game = runGameScript();
+  for (let click = 0; click < 15; click += 1) game.clickGear();
+
+  game.setTime(1999);
+  game.tick();
+  assert.equal(text(game, '#momentum-count'), '15 / 20');
+  assert.equal(text(game, '#momentum-multiplier'), '4×');
+
+  game.setTime(2000);
+  game.tick();
+  assert.equal(text(game, '#momentum-count'), '14 / 20');
+  assert.equal(text(game, '#momentum-multiplier'), '3×');
+  assert.equal(text(game, '#momentum-progress-text'), '1 clicks to 4×');
+
+  [3000, 4000, 5000].forEach((now, index) => {
+    game.setTime(now);
+    game.tick();
+    assert.equal(text(game, '#momentum-count'), `${13 - index} / 20`);
+    assert.equal(text(game, '#momentum-multiplier'), '3×');
+  });
+
+  game.setTime(16000);
+  game.tick();
+  assert.equal(text(game, '#momentum-count'), '0 / 20');
+  assert.equal(text(game, '#momentum-multiplier'), '1×');
+  assert.equal(text(game, '#click-income'), '1 brass');
+  assert.equal(text(game, '#momentum-progress-text'), '5 clicks to 2×');
+  assert.equal(text(game, '#momentum-expiry'), 'Build momentum to prime the flywheel.');
 });
 
 test('clicking any installed gear increases brass, refreshes income text, and shows a removable popup', () => {
@@ -317,6 +383,67 @@ test('load consumes brass, raises click and passive income, slows rotation, and 
   assert.equal(text(game, '#load-count'), '2 / 3');
   assert.equal(text(game, '#speed-count'), '4');
   assert.equal(game.controls.removeLoad.disabled, false);
+});
+
+test('momentum compounds load click income, leaves passive income independent, and preserves purchase limits', () => {
+  const game = runGameScript();
+  for (let click = 0; click < 20; click += 1) game.clickGear();
+  assert.equal(numberText(game, '#currency-count'), 54);
+  assert.equal(text(game, '#momentum-multiplier'), '5×');
+
+  game.controls.addLoad.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), 44);
+  assert.equal(text(game, '#load-count'), '1 / 3');
+  assert.equal(text(game, '#click-income'), '15 brass');
+  assert.equal(text(game, '#passive-income'), '1 brass');
+
+  const balanceBeforePassiveTick = numberText(game, '#currency-count');
+  game.tick();
+  assert.equal(numberText(game, '#currency-count'), balanceBeforePassiveTick + 1);
+  assert.equal(text(game, '#passive-income'), '1 brass');
+
+  const balanceBeforeGear = numberText(game, '#currency-count');
+  game.controls.addGear.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), balanceBeforeGear - 12);
+  assert.equal(text(game, '#gear-count'), '2');
+  assert.match(game.gears()[1].attributes['aria-label'], /collect 15 brass at 5× momentum/);
+
+  const firstAdditionalLoad = earnUntilAffordable(game, '#load-cost');
+  game.controls.addLoad.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), firstAdditionalLoad.fundedBalance - firstAdditionalLoad.cost);
+  assert.equal(text(game, '#load-count'), '2 / 3');
+  assert.equal(text(game, '#click-income'), '25 brass');
+  assert.equal(text(game, '#passive-income'), '2 brass');
+
+  const finalLoad = earnUntilAffordable(game, '#load-cost');
+  game.controls.addLoad.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), finalLoad.fundedBalance - finalLoad.cost);
+  assert.equal(text(game, '#load-count'), '3 / 3');
+  assert.equal(text(game, '#click-income'), '35 brass');
+  assert.equal(text(game, '#passive-income'), '3 brass');
+  assert.equal(game.controls.addLoad.disabled, true);
+
+  const balanceAtLoadLimit = numberText(game, '#currency-count');
+  game.controls.addLoad.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), balanceAtLoadLimit);
+  assert.equal(text(game, '#load-count'), '3 / 3');
+
+  const buyGear = () => {
+    const purchase = earnUntilAffordable(game, '#gear-cost');
+    game.controls.addGear.listeners.click();
+    assert.equal(numberText(game, '#currency-count'), purchase.fundedBalance - purchase.cost);
+  };
+  buyGear();
+  buyGear();
+  buyGear();
+  assert.equal(text(game, '#gear-count'), '5');
+  assert.equal(game.controls.addGear.disabled, true);
+  const balanceAtGearLimit = numberText(game, '#currency-count');
+  game.controls.addGear.listeners.click();
+  assert.equal(numberText(game, '#currency-count'), balanceAtGearLimit);
+  assert.equal(text(game, '#gear-count'), '5');
+  assert.equal(text(game, '#momentum-count'), '20 / 20');
+  assert.equal(text(game, '#momentum-multiplier'), '5×');
 });
 
 test('adding a gear spends the advertised cost, installs an adjacent counter-rotating gear, and keeps it clickable', () => {
